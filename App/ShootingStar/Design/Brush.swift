@@ -11,6 +11,8 @@ extension EnvironmentValues {
     @Entry var ground: Ground = .scene
     /// True when the system or the user asks for calm.
     @Entry var calm = false
+    /// False for pages kept alive behind others, so they stop drawing.
+    @Entry var onScreen = true
 }
 enum Ground { case scene, panel }
 

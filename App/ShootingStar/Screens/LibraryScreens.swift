@@ -104,7 +104,7 @@ struct TracksScreen: View {
     private var order: Binding<TrackSort> {
         Binding(get: { sort ?? (kind == .songs ? app.settings.songSort : kind == .added || kind == .recordings ? TrackSort(.addedAt, ascending: false) : TrackSort(.title)) }, set: { sort = $0; if kind == .songs { app.settings.songSort = $0 } })
     }
-    private struct Key: Equatable { var n: Int, stamp: Date?, sort: TrackSort, filter: TrackFilter }
+    private struct Key: Equatable { var revision: Int, sort: TrackSort, filter: TrackFilter }
 
     var body: some View {
         let base = base
@@ -117,7 +117,7 @@ struct TracksScreen: View {
             }
         }
         // Sorting thousands of names takes a moment, so it happens off the main thread.
-        .task(id: [AnyHashable(base.hashValue), AnyHashable(order.wrappedValue), AnyHashable("\(filter)")]) {
+        .task(id: Key(revision: app.library.revision, sort: order.wrappedValue, filter: filter)) {
             let s = order.wrappedValue, f = filter
             let r = await Task.detached(priority: .userInitiated) { s.apply(to: f.active ? base.filter(f.keeps) : base) }.value
             if !Task.isCancelled { shown = r }
@@ -171,8 +171,7 @@ struct AlbumScreen: View {
     @Environment(AppModel.self) private var app
     @State private var selection: Set<UUID>?
     var body: some View {
-        // An album of one still opens, so look past the shelf of full albums.
-        let a = app.library.shelves.albums.first { $0.id == id } ?? app.library.snapshot.songs.lazy.compactMap { app.library.snapshot.album(containing: $0) }.first { $0.id == id }
+        let a = app.library.snapshot.album(id: id)
         Page("Album", actions: { if let a { GlyphButton(.edit, "Edit album", size: 40) { app.sheet = .edit(a.tracks.map(\.id)) } } }) {
             if let a {
                 Banner(title: a.title, subtitle: [a.artist, a.year.map(String.init)].compactMap { $0 }.joined(separator: " · "), artwork: a.artwork, glyph: .album, tracks: a.tracks)

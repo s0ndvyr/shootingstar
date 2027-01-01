@@ -95,6 +95,15 @@ final class LibraryFlowTests: XCTestCase {
         p.sound.undo(); p.sound.redo(); p.sound.setOwn(false); XCTAssertEqual(p.sound.profile.equalizer.bass, 0.3)
     }
 
+    func testStemMixIsRememberedPerSong() async throws {
+        let b = try Sandbox(), lib = try library(b), s = try await songs(1, b, lib), p = player(lib), parts = try (0..<4).map { try b.write([noise(44_100, seed: UInt64($0 + 1)), noise(44_100)]) }
+        p.play(s); p.useStems(parts); XCTAssertEqual(p.stemMix, [1, 1, 1, 1])
+        p.setStem(.drums, .init(volume: 0.5)); p.setStem(.vocals, .init(muted: true)); XCTAssertEqual(p.stemMix, [0, 0.5, 1, 1])
+        try await Task.sleep(for: .milliseconds(600)); p.useStems(nil); XCTAssertNil(p.stemGains); XCTAssertEqual(p.stemMix, [1])
+        p.useStems(parts); try await wait("recall") { p.stemMix == [0, 0.5, 1, 1] }
+        p.setStem(.bass, .init(solo: true)); XCTAssertEqual(p.stemMix, [0, 0, 1, 0])
+    }
+
     func testComparisonKeepsPosition() async throws {
         let b = try Sandbox(), lib = try library(b), s = try await songs(2, b, lib), p = player(lib)
         p.play([s[0]]); _ = try await p.engine.render(8_000); let at = p.position

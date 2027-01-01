@@ -58,10 +58,11 @@ private struct SoundHeader: View {
 
 /// Peak level after all processing, and whether anything ran over.
 private struct LevelStrip: View {
+    @Environment(\.onScreen) private var onScreen
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying || !onScreen)) { _ in
             let m = app.player.engine.effect.chain.meters, peak = app.player.isPlaying ? gainToDecibels(Double(m.outputPeak)) : -60
             HStack(spacing: 10) {
                 GeometryReader { g in
@@ -202,14 +203,27 @@ private struct EffectsTab: View {
         Chips(shapes, selection: b(k.appending(path: \.shape))) { switch $0 { case .tape: "Tape"; case .tube: "Tube"; case .hard: "Hard"; case .fold: "Fold" } }
         WorldSlider("Drive", b(k.appending(path: \.drive)), in: 0...1, reset: 0.35); WorldSlider("Tone", b(k.appending(path: \.toneHz)), in: 800...18_000, reset: 12_000, log: true, format: Format.hz); WorldSlider("Mix", b(k.appending(path: \.mix)), in: 0...1, reset: 1)
     }
-    private func box<V: View>(_ t: String, _ on: WritableKeyPath<SoundProfile, Bool>, @ViewBuilder _ c: @escaping () -> V) -> some View { EffectBox(title: t, on: b(on), content: c) }
+    private func box<V: View>(_ t: String, _ on: WritableKeyPath<SoundProfile, Bool>, @ViewBuilder _ c: @escaping () -> V) -> some View {
+        EffectBox(title: t, on: b(on), reset: {
+            let n = SoundProfile()
+            d.edit {
+                switch on {
+                case \.compressor.enabled: $0.compressor = n.compressor; case \.saturation.enabled: $0.saturation = n.saturation; case \.distortion.enabled: $0.distortion = n.distortion
+                case \.filter.enabled: $0.filter = n.filter; case \.chorus.enabled: $0.chorus = n.chorus; case \.width.enabled: $0.width = n.width
+                case \.delay.enabled: $0.delay = n.delay; case \.reverb.enabled: $0.reverb = n.reverb; default: $0.limiter = n.limiter
+                }
+                $0[keyPath: on] = true
+            }
+        }, content: c)
+    }
 }
 
 private struct Reduction: View {
+    @Environment(\.onScreen) private var onScreen
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying || !onScreen)) { _ in
             let r = app.player.isPlaying ? Double(app.player.engine.effect.chain.meters.compressorReductionDB) : 0
             HStack { Text("Reduction").voice(.label).inked(); GeometryReader { g in ZStack(alignment: .trailing) { Capsule().fill(w.palette.line.color); Capsule().fill(w.palette.second.color).frame(width: g.size.width * (abs(r) / 24).clamped(to: 0...1)) } }.frame(height: 7); Text(String(format: "%.1f dB", abs(r))).voice(.numeral).inked(.soft).frame(width: 60, alignment: .trailing) }
         }.accessibilityElement(children: .combine)
@@ -220,10 +234,11 @@ private struct Reduction: View {
 private struct EffectBox<Content: View>: View {
     let title: String
     @Binding var on: Bool
+    let reset: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.calm) private var calm
     var body: some View {
-        PanelView { VStack(alignment: .leading, spacing: 10) { WorldToggle(title, on: $on); if on { content() } } }.animation(calm ? nil : .spring(duration: 0.35), value: on)
+        PanelView { VStack(alignment: .leading, spacing: 10) { WorldToggle(title, on: $on); if on { content(); TextButton("Reset \(title)", .undo, wide: true, action: reset) } } }.animation(calm ? nil : .spring(duration: 0.35), value: on)
     }
 }
 extension NoteDivision { var title: String { switch self { case .half: "1/2"; case .dottedQuarter: "1/4 ·"; case .quarter: "1/4"; case .dottedEighth: "1/8 ·"; case .eighth: "1/8"; case .tripletEighth: "1/8 T"; case .sixteenth: "1/16" } } }
@@ -293,6 +308,7 @@ struct LoopEditor: View {
     let duration: Double
     @Binding var loop: ClosedRange<Double>?
     var label = "Loop"
+    @Environment(\.onScreen) private var onScreen
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     /// Visible part of the song, in seconds.
@@ -309,7 +325,7 @@ struct LoopEditor: View {
         VStack(spacing: 8) {
             GeometryReader { g in
                 let s = g.size
-                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying)) { _ in
+                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying || !onScreen)) { _ in
                     Canvas { c, s in
                         func x(_ t: Double) -> Double { (t - v.lowerBound) / span * s.width }
                         let d = WaveDrawing(style: w.wave), r = CGRect(x: 0, y: 6, width: s.width, height: s.height - 12)

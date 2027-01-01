@@ -6,15 +6,18 @@ struct SceneView: View {
     let world: World
     @Environment(\.calm) private var calm
     @Environment(\.scenePhase) private var phase
+    /// Scenery rests in Low Power Mode.
+    @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         ZStack {
             SceneBase(world: world)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm || phase != .active)) { t in
-                Canvas { c, s in c.play(world.scene.liveOps(s.width, s.height, time: calm ? 3 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))) }
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm || saving || phase != .active)) { t in
+                Canvas(rendersAsynchronously: true) { c, s in c.play(world.scene.liveOps(s.width, s.height, time: calm ? 3 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))) }
             }
         }
         .ignoresSafeArea().accessibilityHidden(true).allowsHitTesting(false)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in saving = ProcessInfo.processInfo.isLowPowerModeEnabled }
     }
 }
 

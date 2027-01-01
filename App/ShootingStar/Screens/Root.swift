@@ -68,10 +68,10 @@ private struct SectionStack: View {
     var body: some View {
         let path = app.stacks[section] ?? []
         ZStack {
-            root.opacity(path.isEmpty ? 1 : 0).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
+            root.environment(\.onScreen, active && path.isEmpty).opacity(path.isEmpty ? 1 : 0).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
             ForEach(Array(path.enumerated()), id: \.offset) { i, r in
                 let top = i == path.count - 1
-                RouteView(route: r).opacity(top ? 1 : 0).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
+                RouteView(route: r).environment(\.onScreen, active && top).opacity(top ? 1 : 0).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
             }
         }
         .overlay(alignment: .leading) {

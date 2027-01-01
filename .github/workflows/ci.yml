@@ -25,6 +25,8 @@ jobs:
       - name: Build
         run: &build |
           set -o pipefail
+          # A cold simulator takes minutes to start, so it does that while the app compiles.
+          xcrun simctl boot "iPhone 17" || true
           xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -150; exit 1; }
           grep -E "warning:" build.log | grep "$PWD" | sort -u | sed "s#$PWD/##" | head -40 || true

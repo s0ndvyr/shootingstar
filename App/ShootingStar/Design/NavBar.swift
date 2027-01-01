@@ -128,6 +128,7 @@ struct NavBar: View {
         }
         .frame(height: w.nav.size + (xp ? 0 : 6))
         .background { if let b = w.nav.bar { SurfaceView(b.figure, b.material).ignoresSafeArea(edges: .bottom) } }
+        .background { catcher }
         .overlay(alignment: .bottomLeading) { if menu != nil { StartMenu { withAnimation { menu = nil } }.offset(y: -w.nav.size - 6).transition(.move(edge: .bottom).combined(with: .opacity)) } }
     }
 
@@ -143,8 +144,13 @@ struct NavBar: View {
             Spacer()
             Text(app.section.title).voice(.label, size: 13).foregroundStyle(.black).padding(.trailing, 10)
         }
-        .frame(height: 44).background { Color.white.ignoresSafeArea(edges: .top) }.overlay(alignment: .bottom) { Rectangle().fill(.black).frame(height: 1.5) }
+        .frame(height: 44).background { Color.white.ignoresSafeArea(edges: .top) }.background { catcher }.overlay(alignment: .bottom) { Rectangle().fill(.black).frame(height: 1.5) }
         .zIndex(10)
+    }
+
+    /// While a menu is open, a tap anywhere else closes it.
+    @ViewBuilder private var catcher: some View {
+        if menu != nil { Color.black.opacity(0.001).frame(width: 2000, height: 3000).onTapGesture { withAnimation(w.animation(calm: calm)) { menu = nil } }.accessibilityLabel("Close menu").accessibilityAddTraits(.isButton) }
     }
 
     private func dropdown(_ m: String) -> some View {

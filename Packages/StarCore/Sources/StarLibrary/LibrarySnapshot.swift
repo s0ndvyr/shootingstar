@@ -39,12 +39,16 @@ public struct LibrarySnapshot: Sendable {
 
     public static let empty = LibrarySnapshot(tracks: [], containers: [], members: [:])
 
+    /// Albums by key, worked out once per snapshot.
+    private let grouped: [String: Album]
+
     public init(tracks: [Track], containers: [Container], members: [UUID: [UUID]]) {
         all = tracks.filter { $0.deletedAt == nil }
         trash = tracks.filter { $0.deletedAt != nil }
         songs = all.filter(\.isPrimaryVersion)
         self.containers = containers.sorted { ($0.position, $0.name.sortFolded) < ($1.position, $1.name.sortFolded) }
         self.members = members
+        grouped = Self.group(songs)
         byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         index = songs.map { ($0, [$0.title, $0.artist, $0.album, $0.albumArtist, $0.genre].joined(separator: "\u{1}").searchFolded) }
     }
@@ -87,24 +91,26 @@ public struct LibrarySnapshot: Sendable {
     private static func albumKey(_ t: Track) -> String { t.album.searchFolded + "\u{1}" + (t.albumArtist.isEmpty ? t.artist : t.albumArtist).searchFolded }
 
     /// Albums have a name and more than one song; everything else is a single.
-    public var albums: [Album] { groupedAlbums.filter { $0.tracks.count > 1 }.sorted { $0.title.sortFolded < $1.title.sortFolded } }
+    public var albums: [Album] { grouped.values.filter { $0.tracks.count > 1 }.sorted { $0.title.sortFolded < $1.title.sortFolded } }
 
     public var singles: [Track] {
-        let grouped = Set(groupedAlbums.filter { $0.tracks.count > 1 }.flatMap { $0.tracks.map(\.id) })
-        return TrackSort(.title).apply(to: songs.filter { !grouped.contains($0.id) })
+        let inAlbums = Set(grouped.values.filter { $0.tracks.count > 1 }.flatMap { $0.tracks.map(\.id) })
+        return TrackSort(.title).apply(to: songs.filter { !inAlbums.contains($0.id) })
     }
 
-    private var groupedAlbums: [Album] {
+    private static func group(_ songs: [Track]) -> [String: Album] {
         var groups: [String: [Track]] = [:]
-        for t in songs where !t.album.isEmpty { groups[Self.albumKey(t), default: []].append(t) }
-        return groups.map { k, ts in
+        for t in songs where !t.album.isEmpty { groups[albumKey(t), default: []].append(t) }
+        return Dictionary(uniqueKeysWithValues: groups.map { k, ts in
             let s = ts.sorted { TrackSort.pad($0) < TrackSort.pad($1) }
-            return Album(id: k, title: s[0].album, artist: s[0].albumCredit, year: s.compactMap(\.year).min(),
-                         artwork: s.lazy.compactMap(\.artwork).first, tracks: s, addedAt: s.map(\.addedAt).max()!)
-        }
+            return (k, Album(id: k, title: s[0].album, artist: s[0].albumCredit, year: s.compactMap(\.year).min(),
+                         artwork: s.lazy.compactMap(\.artwork).first, tracks: s, addedAt: s.map(\.addedAt).max()!))
+        })
     }
 
-    public func album(containing t: Track) -> Album? { t.album.isEmpty ? nil : groupedAlbums.first { $0.id == Self.albumKey(t) } }
+    /// Any album, including those with a single song.
+    public func album(id: String) -> Album? { grouped[id] }
+    public func album(containing t: Track) -> Album? { t.album.isEmpty ? nil : grouped[Self.albumKey(t)] }
 
     public var artists: [Artist] {
         var groups: [String: [Track]] = [:]

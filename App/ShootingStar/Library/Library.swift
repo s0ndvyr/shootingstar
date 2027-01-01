@@ -27,6 +27,8 @@ final class Library {
     private(set) var presets: [Preset] = []
     private(set) var missing: Set<UUID> = []
     private(set) var loaded = false
+    /// Grows with every new snapshot, so lists know when to sort again.
+    private(set) var revision = 0
     /// The last thing that went wrong, for the interface to show.
     var problem: String?
 
@@ -52,7 +54,7 @@ final class Library {
             do {
                 let s = try await store.snapshot()
                 let d = await Task.detached(priority: .userInitiated) { Shelves(s) }.value
-                snapshot = s; shelves = d; loaded = true
+                snapshot = s; shelves = d; loaded = true; revision += 1
                 presets = (try? await store.presets()) ?? presets
                 onChange?()
             } catch { problem = error.localizedDescription }

@@ -27,10 +27,11 @@ final class Player {
     /// Whether the four stems are playing instead of the mix.
     private(set) var stemGains: [Stem: StemLevel]?
     private(set) var comparison: Comparison?
+    @ObservationIgnored private var savingStems: Task<Void, Never>?
     private(set) var clipped = false
     var problem: String?
 
-    struct StemLevel: Equatable { var volume = 1.0; var muted = false; var solo = false }
+    struct StemLevel: Codable, Equatable, Sendable { var volume = 1.0; var muted = false; var solo = false }
     struct Comparison: Equatable { var tracks: [Track]; var active: Int; var trims: [Double] }
 
     let library: Library
@@ -283,18 +284,33 @@ final class Player {
     // MARK: Stems and comparison
 
     func useStems(_ urls: [URL]?) {
-        guard let t = current else { return }
+        guard let t = current, urls != nil || stemGains != nil else { return }
         let at = position, was = isPlaying
         do {
             if let urls {
                 stemGains = Dictionary(uniqueKeysWithValues: Stem.allCases.map { ($0, StemLevel()) })
                 try engine.load(AudioSource(id: t.id, urls: urls, gains: urls.map { _ in 1 }), at: at, loop: loop)
+                recallStems(t)
             } else { stemGains = nil; try engine.load(AudioSource(id: t.id, url: library.url(t)), at: at, loop: loop) }
             loadedID = t.id
             if was { start() }
         } catch { stemGains = nil; problem = error.localizedDescription; stopped() }
     }
-    func setStem(_ s: Stem, _ l: StemLevel) { stemGains?[s] = l; engine.setGains(stemMix) }
+    func setStem(_ s: Stem, _ l: StemLevel) {
+        stemGains?[s] = l; engine.setGains(stemMix)
+        guard let g = stemGains, let key = current.map({ "stems." + $0.contentHash }) else { return }
+        let store = library.store, mix = Dictionary(uniqueKeysWithValues: g.map { ($0.key.rawValue, $0.value) })
+        savingStems?.cancel()
+        savingStems = Task { try? await Task.sleep(for: .milliseconds(300)); if !Task.isCancelled { try? await store.set(key, mix) } }
+    }
+    /// Each song keeps its own stem mix.
+    private func recallStems(_ t: Track) {
+        Task {
+            guard let m = try? await library.store.setting("stems." + t.contentHash, as: [String: StemLevel].self), current?.id == t.id, stemGains != nil else { return }
+            for s in Stem.allCases { if let l = m[s.rawValue] { stemGains?[s] = l } }
+            engine.setGains(stemMix)
+        }
+    }
     var stemMix: [Float] {
         guard let g = stemGains else { return [1] }
         let solo = g.values.contains { $0.solo }
