@@ -125,7 +125,7 @@ private struct SoundTab: View {
 
     private func bind(_ d: SoundDesk, _ i: Int, _ k: WritableKeyPath<EqualizerBand, Double>) -> Binding<Double> { Binding(get: { d.profile.equalizer.bands[i][keyPath: k] }, set: { v in d.edit { $0.equalizer.bands[i][keyPath: k] = v } }) }
     @ViewBuilder private func bands(_ d: SoundDesk, _ eq: EqualizerSettings) -> some View {
-        ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(eq.bands) { b in TextButton("\(b.id + 1)", active: band == b.id) { band = b.id }.opacity(b.enabled ? 1 : 0.5).accessibilityLabel("Band \(b.id + 1)") } }.padding(.vertical, 5) }.scrollIndicators(.hidden).scrollClipDisabled()
+        ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(eq.bands) { b in TextButton("\(b.id + 1)", active: band == b.id) { band = b.id }.opacity(b.enabled ? 1 : 0.5).accessibilityLabel("Band \(b.id + 1)") } }.padding(.vertical, 5) }.scrollIndicators(.hidden)
         if let i = band, eq.bands.indices.contains(i) {
             let b = eq.bands[i]
             HStack {

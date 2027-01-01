@@ -154,9 +154,19 @@ def main():
     import coremltools as ct
     import coremltools.optimize.coreml as cto
     traced = torch.jit.trace(model, torch.from_numpy(x))
+    # The vocal network subtracts large, nearly equal numbers, so half-precision arithmetic costs it about 12 dB
+    # of accuracy. It is traced first: everything up to the first masking product belongs to it.
+    def half(op):
+        for o in op.enclosing_block.operations:
+            if o is op:
+                return False
+            if o.op_type == "mul":
+                return True
+        return True
+
     ml = ct.convert(traced, convert_to="mlprogram", minimum_deployment_target=ct.target.iOS17,
                     inputs=[ct.TensorType("magnitude", (1, 2, T, F))],
-                    outputs=[ct.TensorType(s) for s in STEMS], compute_precision=ct.precision.FLOAT16)
+                    outputs=[ct.TensorType(s) for s in STEMS], compute_precision=ct.transform.FP16ComputePrecision(op_selector=half))
     ml = cto.linear_quantize_weights(ml, cto.OptimizationConfig(
         global_config=cto.OpLinearQuantizerConfig(mode="linear_symmetric", granularity="per_channel", weight_threshold=2048)))
     ml.author = "Deezer Research (Spleeter), converted for Shooting Star"

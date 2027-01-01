@@ -252,7 +252,7 @@ struct HomeScreen: View {
             }
             ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
                 if i == 0, w.id == .retroTech {
-                    PanelView(h.title, glyph: h.glyph) { VStack(alignment: .leading, spacing: 6) { strip(h.cards, width: 106).padding(10).background(RGBA(0x0f2a2e).color, in: RoundedRectangle(cornerRadius: 12)).environment(\.ground, .scene).environment(\.world, lit); TextButton("All", wide: true) { open(h) } } }.clipShape(Rectangle().inset(by: -12))
+                    PanelView(h.title, glyph: h.glyph) { VStack(alignment: .leading, spacing: 6) { strip(h.cards, width: 106).padding(10).clipShape(RoundedRectangle(cornerRadius: 12)).background(RGBA(0x0f2a2e).color, in: RoundedRectangle(cornerRadius: 12)).environment(\.ground, .scene).environment(\.world, lit); TextButton("All", wide: true) { open(h) } } }.clipShape(Rectangle().inset(by: -12))
                 } else { shelf(h, width: 128) }
             }
         }

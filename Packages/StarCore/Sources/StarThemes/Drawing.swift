@@ -224,7 +224,8 @@ public enum Figure: Hashable, Codable, Sendable {
             let r = w / 2, top = min(r, h * 0.6)
             return [.move(q(0, h)), .line(q(0, top)), .curve(q(0, top * 0.45), q(r * 0.45, 0), q(r, 0)), .curve(q(w - r * 0.45, 0), q(w, top * 0.45), q(w, top)), .line(q(w, h)), .close]
         case .leaf:
-            let r = m * 0.5
+            // Long panels keep a modest tip, so it never cuts into their title.
+            let r = abs(w - h) > 0.15 * max(w, h) ? min(m * 0.5, 36) : m * 0.5
             return [.move(q(r, 0)), .line(q(w, 0)), .line(q(w, h - r)), .curve(q(w, h - r * 0.45), q(w - r * 0.55, h), q(w - r, h)), .line(q(0, h)), .line(q(0, r)), .curve(q(0, r * 0.45), q(r * 0.45, 0), q(r, 0)), .close]
         case .blob(let seed):
             var d = Dice(UInt64(seed + 7)); let r = (0..<7).map { _ in d(0.84, 1.0) }

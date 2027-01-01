@@ -85,8 +85,8 @@ extension Scene {
         let w = p.w, h = p.h, hz = h * 0.56
         p.sky([Stop(0, RGBA(0x0f6d78)), Stop(0.35, RGBA(0x54b0a4)), Stop(0.56, RGBA(0xf6d58a)), Stop(0.561, RGBA(0xe08a3c)), Stop(1, RGBA(0x9c3a24))])
         // A torn hole in the sky shows another one behind it.
-        p.blob([Point(w * 0.1, h * 0.14), Point(w * 0.3, h * 0.09), Point(w * 0.47, h * 0.16), Point(w * 0.42, h * 0.27), Point(w * 0.22, h * 0.3), Point(w * 0.08, h * 0.23)], .linear([Stop(0, RGBA(0x160f3d)), Stop(1, RGBA(0x5a2a80))], from: Point(0, h * 0.09), to: Point(0, h * 0.3)))
-        var d = Dice(4); for _ in 0..<18 { p.circle(w * d(0.15, 0.4), h * d(0.13, 0.26), d(0.6, 1.7), .solid(.white), alpha: 0.9) }
+        p.blob([Point(w * 0.1, h * 0.14), Point(w * 0.3, h * 0.09), Point(w * 0.47, h * 0.16), Point(w * 0.42, h * 0.27), Point(w * 0.22, h * 0.3), Point(w * 0.08, h * 0.23)], .linear([Stop(0, RGBA(0xffd9c2)), Stop(1, RGBA(0xffb3c0))], from: Point(0, h * 0.09), to: Point(0, h * 0.3)))
+        var d = Dice(4); for _ in 0..<18 { p.circle(w * d(0.15, 0.4), h * d(0.13, 0.26), d(0.8, 2.2), .hex(0xb0164a), alpha: 0.55) }
         func shadow(_ x: Double, _ y: Double, _ l: Double, _ ww: Double) { p.poly([Point(x - ww, y), Point(x + ww, y), Point(x + ww - l, y + l * 0.34), Point(x - ww - l, y + l * 0.34)], .linear([Stop(0, RGBA(0x3a0f1c, 0.6)), Stop(1, RGBA(0x3a0f1c, 0))], from: Point(x, y), to: Point(x - l, y + l * 0.34))) }
         // Column that turns into a staircase, a sphere, an arch and an apple-green cube.
         shadow(w * 0.86, h * 0.72, 210, 16)

@@ -90,7 +90,7 @@ struct TextButton: View {
     @Environment(\.world) private var w
     init(_ t: String, _ g: Glyph? = nil, role: Role = .normal, active: Bool = false, wide: Bool = false, action: @escaping () -> Void) { title = t; glyph = g; self.role = role; self.active = active; self.wide = wide; self.action = action }
     var body: some View {
-        Button { Haptics.tap(); action() } label: { HStack(spacing: 7) { if let glyph { Icon(glyph, size: 15) }; Text(title).voice(.label).lineLimit(1) }.frame(maxWidth: wide ? .infinity : nil) }
+        Button { Haptics.tap(); action() } label: { HStack(spacing: 7) { if let glyph { Icon(glyph, size: 15) }; Text(title).voice(.label).lineLimit(1).fixedSize(horizontal: title.count < 4, vertical: false) }.frame(maxWidth: wide ? .infinity : nil) }
             .buttonStyle(TextControlStyle(control: active ? w.nav.selected : role == .primary ? w.primary : role == .tile ? w.tile : w.button))
             .accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -114,12 +114,13 @@ private struct TextControlStyle: ButtonStyle {
 struct Chips<T: Hashable>: View {
     let options: [T], title: (T) -> String
     @Binding var selection: T
+    @Environment(\.ground) private var ground
     init(_ o: [T], selection: Binding<T>, title: @escaping (T) -> String) { options = o; _selection = selection; self.title = title }
     var body: some View {
         ScrollViewReader { s in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) { ForEach(options, id: \.self) { o in TextButton(title(o), active: o == selection) { selection = o }.id(o) } }.padding(.horizontal, 2).padding(.vertical, 6)
-            }.scrollIndicators(.hidden).scrollClipDisabled().onAppear { s.scrollTo(selection) }
+            }.scrollIndicators(.hidden).scrollClipDisabled(ground == .scene).onAppear { s.scrollTo(selection) }
         }
     }
 }

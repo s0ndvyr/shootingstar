@@ -59,7 +59,7 @@ final class FlowTests: AppCase {
 
     func testStudioTabs() {
         launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60)
-        for t in ["Effects", "Adjust", "Stems", "Edit", "Export"] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); XCTAssertEqual(app.state, .runningForeground) ; shot("studio-\(t)") }
+        for (t, shows) in [("Effects", "Compressor"), ("Adjust", "Loop"), ("Stems", "Separate this song"), ("Edit", "Trim and cut"), ("Export", "Format")] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); see(id(shows), 8, t); Thread.sleep(forTimeInterval: 0.8); shot("studio-\(t)") }
     }
 }
 

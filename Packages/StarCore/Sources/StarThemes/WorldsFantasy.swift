@@ -59,9 +59,9 @@ extension World {
     static let surrealism = World(
         id: .surrealism, name: "Surrealism", tagline: "This is not a music player", collection: .fantasy, dark: false,
         palette: Palette(backdrop: 0xe0a15a, ink: 0x1b1230, panelInk: 0x1b1230, panelSoft: 0x54405c, accent: 0xb0164a, accentInk: 0xfff6e6, second: 0x1f3bb8, line: c(0x1b1230, 0.25)),
-        veil: c(0xfbe6c4, 0.45),
-        type: Typography(display: Face("Syne", weight: 800, scale: 1.16, tracking: -0.8), body: Face("Syne", weight: 500, scale: 0.98), numeral: Face("Bodoni 72", .serif, weight: 700, scale: 1.25)),
-        panel: Panel(.slant(16), Material(.hex(0xfff2df, 0.97), edge: .hex(0x1b1230), 2, shadow: Shadow(c(0xb0164a), 0, x: -6, y: 7)), padding: 22),
+        veil: c(0xfbe6c4, 0.6),
+        type: Typography(display: Face("Syne", weight: 800, scale: 0.92, tracking: -0.8), body: Face("Syne", weight: 500, scale: 0.98), numeral: Face("Bodoni 72", .serif, weight: 700, scale: 1.25)),
+        panel: Panel(.slant(16), Material(.hex(0xfff2df, 0.97), edge: .hex(0x1b1230), 2, shadow: Shadow(c(0xb0164a), 0, x: -6, y: 7)), padding: 16),
         button: Control(.shard, Material(.hex(0xf4c430), edge: .hex(0x1b1230), 2, shadow: Shadow(c(0x1b1230), 0, x: 3, y: 4)), ink: c(0x1b1230), press: .tilt),
         primary: Control(.diamond, Material(.linear([Stop(0, c(0xff8f4f)), Stop(1, c(0xd21f5c))], from: Point(0, 0), to: Point(1, 1)), edge: .hex(0x1b1230), 2.5, shadow: Shadow(c(0x1f3bb8), 0, x: 5, y: 7)), ink: c(0x1b0410), press: .tilt),
         tile: Control(.arch, Material(.hex(0x1f6f78), edge: .hex(0x1b1230), 2), ink: c(0xfff2df)),

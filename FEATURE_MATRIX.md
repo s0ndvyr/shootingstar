@@ -4,7 +4,7 @@
 
 **Evidence:** what actually checks it. *Measured* means test signals went through the real code and the output was compared with numbers. *Integration* runs the app's own services on a simulator. *Interface* drives the running app. *Compiles* means no automated check exercises it.
 
-**Note:** ✅ means the code is complete. The *Integration* and *Interface* checks named here are written but have not all passed yet; [BUILD_STATUS.md](BUILD_STATUS.md) has the current results.
+**Note:** ✅ means the code is complete. [BUILD_STATUS.md](BUILD_STATUS.md) has the current test results.
 
 **Device:** nothing has been tried on a physical iPhone yet. Rows marked 📱 can only be confirmed there; see the list in [BUILD_STATUS.md](BUILD_STATUS.md).
 

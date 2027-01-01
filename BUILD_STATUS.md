@@ -6,9 +6,9 @@
 |---|---|
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
-| App unit tests | 27 of 31 pass. Open: the playhead runs about 64 ms ahead of the sound (3 tests), and the vocal stem differs from the reference network more than allowed (1 test) |
-| Interface tests | First run: 19 of 24 worlds were reached; one job stopped at Deep Space when the simulator could not close the app. The other failures were mistakes in the tests (an element looked up by the wrong type, a check made before typing had finished). Corrected, not yet confirmed by a run |
-| Visual review | 19 of 24 worlds seen in CI pictures (Deep Space only in part). Not seen yet: Solarpunk, Frostbite, Retro Tech, Celestia, Surrealism. Fixes for see-through navigation, wrapped titles, turning artwork and faint text are in, not yet reviewed |
+| App unit tests | 31 of 32 pass. The vocal stem missed its accuracy limit (−11 dB, limit −15 dB) because the network lost precision in 16-bit arithmetic. It now runs in 32-bit, not yet confirmed by a run |
+| Interface tests | All pass: eight flows, and all 24 worlds opened on four screens each |
+| Visual review | All worlds photographed on a simulator. Layout fixes for Surrealism, Solarpunk, Retro Tech and Macintosh are in, not yet reviewed |
 | Physical iPhone | Not tested |
 
 ## Needs a real iPhone
