@@ -6,9 +6,9 @@
 |---|---|
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
-| App unit tests | 31 of 32 pass. The vocal stem missed its accuracy limit (−11 dB, limit −15 dB) because the network lost precision in 16-bit arithmetic. It now runs in 32-bit, not yet confirmed by a run |
-| Interface tests | All pass: eight flows, and all 24 worlds opened on four screens each |
-| Visual review | All worlds photographed on a simulator. Layout fixes for Surrealism, Solarpunk, Retro Tech and Macintosh are in, not yet reviewed |
+| App unit tests | All 32 pass |
+| Interface tests | The studio test found a real fault: going from Edit to Export kept showing the editor. Fixed, and the test now also runs a whole export; not yet confirmed by a run. Everything else passes, including all 24 worlds on four screens each |
+| Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 
 ## Needs a real iPhone

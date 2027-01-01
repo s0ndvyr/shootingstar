@@ -101,7 +101,7 @@ struct PanelView<Content: View>: View {
         let p = w.panel.padding
         switch w.panel.figure {
         case .wave: return EdgeInsets(top: p + 4, leading: p, bottom: p - 2, trailing: p)
-        case .slant(let s): return EdgeInsets(top: p - 4, leading: p + s * 0.2, bottom: p - 4, trailing: p + s * 0.2)
+        case .slant(let s): return EdgeInsets(top: p - 4, leading: p + s * 0.7, bottom: p - 4, trailing: p + s * 0.7)
         default: return EdgeInsets(top: p, leading: p, bottom: p, trailing: p)
         }
     }
@@ -125,11 +125,14 @@ struct TitleBarView: View {
     var onClose: (() -> Void)?
     @Environment(\.world) private var w
 
+    /// A slanted edge is furthest in at the top, where the title sits.
+    private var lean: Double { if case .slant(let s) = w.panel.figure { return s * 0.7 }; return 0 }
+
     var body: some View {
         Group {
             switch w.panel.title {
             case .none:
-                label(w.palette.panelInk.color).padding(.horizontal, w.panel.padding).padding(.top, w.panel.padding)
+                label(w.palette.panelInk.color).padding(.horizontal, w.panel.padding + lean).padding(.top, w.panel.padding)
             case .luna:
                 HStack(spacing: 6) { label(.white).shadow(color: .black.opacity(0.5), radius: 1, x: 1, y: 1); Spacer(); captionButtons }
                     .padding(.horizontal, 9).padding(.vertical, 7)

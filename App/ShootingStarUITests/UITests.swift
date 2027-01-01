@@ -60,6 +60,8 @@ final class FlowTests: AppCase {
     func testStudioTabs() {
         launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60)
         for (t, shows) in [("Effects", "Compressor"), ("Adjust", "Loop"), ("Stems", "Separate this song"), ("Edit", "Trim and cut"), ("Export", "Format")] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); see(id(shows), 8, t); Thread.sleep(forTimeInterval: 0.8); shot("studio-\(t)") }
+        let go = id("export-start"); for _ in 0..<5 where !go.exists || !go.isHittable { app.swipeUp() }
+        go.tap(); see(id("Ready"), 60, "The song is rendered to a file"); shot("studio-Exported")
     }
 }
 

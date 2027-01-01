@@ -23,8 +23,9 @@ struct StudioScreen: View {
             case .effects: EffectsTab()
             case .adjust: needsSong { AdjustTab(track: $0) }
             case .stems: needsSong { StemsTab(track: $0) }
-            case .edit: needsSong { EditTab(track: $0).id($0.id) }
-            case .export: needsSong { ExportForm(track: $0).id($0.id) }
+            // Each page starts afresh for a new song. The ids must differ between pages: a lazy stack keeps a view whose id it already shows.
+            case .edit: needsSong { EditTab(track: $0).id("edit-\($0.id)") }
+            case .export: needsSong { ExportForm(track: $0).id("export-\($0.id)") }
             }
         }
     }
@@ -606,7 +607,7 @@ struct ExportForm: View {
                 }
             }.fileMover(isPresented: $saving, file: done) { r in if case .success = r { self.done = nil; app.say("Saved") } }
         } else {
-            TextButton("Export", .export, role: .primary, wide: true) { export(loop) }
+            TextButton("Export", .export, role: .primary, wide: true) { export(loop) }.accessibilityIdentifier("export-start")
             TextButton("Share original file", .share, wide: true) { app.shareOriginal(track) }
         }
     }
