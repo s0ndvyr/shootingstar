@@ -122,20 +122,20 @@ private struct SoundTab: View {
         WorldSlider(t, Binding(get: { d.profile.equalizer[keyPath: k] }, set: { v in d.edit { $0.equalizer[keyPath: k] = v } }), in: -1...1, reset: 0, centre: 0, format: { Format.db(EqualizerSettings.gain(forPosition: $0)) })
     }
 
+    private func bind(_ d: SoundDesk, _ i: Int, _ k: WritableKeyPath<EqualizerBand, Double>) -> Binding<Double> { Binding(get: { d.profile.equalizer.bands[i][keyPath: k] }, set: { v in d.edit { $0.equalizer.bands[i][keyPath: k] = v } }) }
     @ViewBuilder private func bands(_ d: SoundDesk, _ eq: EqualizerSettings) -> some View {
         ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(eq.bands) { b in TextButton("\(b.id + 1)", active: band == b.id) { band = b.id }.opacity(b.enabled ? 1 : 0.5).accessibilityLabel("Band \(b.id + 1)") } }.padding(.vertical, 5) }.scrollIndicators(.hidden).scrollClipDisabled()
         if let i = band, eq.bands.indices.contains(i) {
             let b = eq.bands[i]
-            func bind(_ k: WritableKeyPath<EqualizerBand, Double>) -> Binding<Double> { Binding(get: { d.profile.equalizer.bands[i][keyPath: k] }, set: { v in d.edit { $0.equalizer.bands[i][keyPath: k] = v } }) }
             HStack {
                 Menu { ForEach(FilterKind.allCases, id: \.self) { k in Button(k.title) { d.edit { $0.equalizer.bands[i].kind = k } } } } label: { HStack(spacing: 6) { Text(b.kind.title).voice(.label); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.inked(.accent).frame(minHeight: 44) }.accessibilityLabel("Filter type, \(b.kind.title)")
                 Spacer()
                 TextButton(b.enabled ? "On" : "Off", active: b.enabled) { d.edit { $0.equalizer.bands[i].enabled.toggle() } }
                 TextButton("Reset") { d.edit { $0.equalizer.bands[i] = EqualizerSettings.defaultBands[i] } }
             }
-            WorldSlider("Frequency", bind(\.frequency), in: 20...20_000, reset: EqualizerSettings.defaultBands[i].frequency, log: true, format: Format.hz)
-            if b.kind.usesGain { WorldSlider("Gain", bind(\.gainDB), in: -15...15, reset: 0, centre: 0, step: 0.1, format: Format.db) }
-            WorldSlider("Width (Q)", bind(\.q), in: 0.2...8, reset: EqualizerSettings.defaultBands[i].q, log: true, format: { String(format: "%.2f", $0) })
+            WorldSlider("Frequency", bind(d, i, \.frequency), in: 20...20_000, reset: EqualizerSettings.defaultBands[i].frequency, log: true, format: Format.hz)
+            if b.kind.usesGain { WorldSlider("Gain", bind(d, i, \.gainDB), in: -15...15, reset: 0, centre: 0, step: 0.1, format: Format.db) }
+            WorldSlider("Width (Q)", bind(d, i, \.q), in: 0.2...8, reset: EqualizerSettings.defaultBands[i].q, log: true, format: { String(format: "%.2f", $0) })
             Text("Drag points on the curve. Pinch to change the width.").voice(.caption).inked(.soft)
         }
         TextButton("Flatten all bands", .undo, wide: true) { d.edit { $0.equalizer.bands = EqualizerSettings.defaultBands } }

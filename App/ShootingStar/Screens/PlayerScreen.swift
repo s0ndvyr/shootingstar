@@ -107,7 +107,7 @@ struct PlayerScreen: View {
         let p = app.player
         return VStack(spacing: 5) {
             WaveLoader(url: app.library.url(t)) { WaveScrubber(wave: $0, duration: p.duration, loop: p.loop, position: { p.position }, playing: p.isPlaying) { p.seek($0) } }.frame(height: tall ? 104 : 62)
-            HStack { Text(Format.time(p.clock)); Spacer(); if p.speed != 1 || p.cents != 0 { Text("\(p.speed, specifier: "%.2f")×" + (p.cents == 0 ? "" : " \(Int(p.cents / 100) >= 0 ? "+" : "")\(String(format: "%.1f", p.cents / 100)) st")) }; Spacer(); Text("−" + Format.time(max(0, p.duration - p.clock))) }.voice(.numeral).inked(.soft).accessibilityHidden(true)
+            HStack { Text(Format.time(p.clock)); Spacer(); if p.speed != 1 || p.cents != 0 { Text(String(format: "%.2f×", p.speed) + (p.cents == 0 ? "" : String(format: " %+.1f st", p.cents / 100))) }; Spacer(); Text("−" + Format.time(max(0, p.duration - p.clock))) }.voice(.numeral).inked(.soft).accessibilityHidden(true)
         }
     }
 

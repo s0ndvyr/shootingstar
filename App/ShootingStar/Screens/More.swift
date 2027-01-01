@@ -50,7 +50,7 @@ private struct LiveWave: View {
     var body: some View {
         Canvas { c, s in
             let step = 4.0, n = Int(s.width / step), h = history.suffix(n)
-            for (i, v) in h.enumerated() { let x = s.width - Double(h.count - i) * step, a = max(2, Double(v) * s.height); c.fill(Path(roundedRect: CGRect(x: x, y: (s.height - a) / 2, width: 2.6, height: a), cornerRadius: w.wave == .blocks ? 0 : 1.3), with: .color((on ? w.palette.accent : w.palette.panelSoft).color)) }
+            for (i, v) in h.enumerated() { let x = s.width - Double(h.count - i) * step, a = max(2, Double(v) * s.height); c.fill(Path(roundedRect: CGRect(x: x, y: (s.height - a) / 2, width: 2.6, height: a), cornerRadius: w.wave.kind == .blocks ? 0 : 1.3), with: .color((on ? w.palette.accent : w.palette.panelSoft).color)) }
             c.fill(Path(CGRect(x: 0, y: s.height / 2 - 0.5, width: s.width, height: 1)), with: .color(w.palette.line.color))
         }.accessibilityHidden(true)
     }
@@ -209,12 +209,15 @@ struct StorageScreen: View {
 }
 
 struct AboutScreen: View {
+    private static let licences = Bundle.main.url(forResource: "Licenses", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    @State private var legal = false
     var body: some View {
         let i = Bundle.main.infoDictionary
         Page("About") {
             PanelView("Shooting Star", glyph: .info) { VStack(alignment: .leading, spacing: 8) { Text("Version \(i?["CFBundleShortVersionString"] as? String ?? "–") (\(i?["CFBundleVersion"] as? String ?? "–"))").voice(.body).inked(); Text("A private place for your music. No account, no ads, no tracking, and nothing leaves this iPhone unless you export or share it.").voice(.body).inked(.soft) } }
             PanelView("Stem separation", glyph: .stems) { Text("Uses the Spleeter 4-stem model by Deezer Research, converted to Core ML. MIT License, © 2019-present Deezer SA.").voice(.body).inked() }
             PanelView("Typefaces", glyph: .notes) { Text("Orbitron, VT323, Pixelify Sans, Fredoka, Caveat, Pinyon Script, Cinzel, Syne, IM FELL English, Almendra, Chakra Petch and Quicksand, each under the SIL Open Font License 1.1.").voice(.body).inked() }
+            PanelView("Licences", glyph: .notes) { VStack(alignment: .leading) { TextButton(legal ? "Hide Full Text" : "Show Full Text", wide: true) { legal.toggle() }; if legal { Text(Self.licences).font(.system(.caption, design: .monospaced)).inked().textSelection(.enabled) } } }
             PanelView("Worlds", glyph: .worlds) { Text("Every background, icon frame and control is drawn by the app. World names describe styles and eras; Shooting Star is not affiliated with or endorsed by any company they evoke.").voice(.body).inked() }
         }
     }

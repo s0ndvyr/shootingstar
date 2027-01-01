@@ -213,7 +213,7 @@ struct CardView: View {
             Haptics.tap()
             switch card.target { case .route(let r): app.open(r); case .play(let l, let i): app.player.play(l, at: i) }
         } label: { layout }
-        .buttonStyle(CardPress()).frame(width: width)
+        .buttonStyle(CardPress()).frame(width: width.map { CGFloat($0) })
         .accessibilityElement(children: .ignore).accessibilityLabel("\(card.title), \(card.subtitle)").accessibilityAddTraits(.isButton)
         .contextMenu { if case .play(let l, let i) = card.target { TrackActions(tracks: [l[i]]) } }
     }
