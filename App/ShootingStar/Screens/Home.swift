@@ -100,7 +100,7 @@ struct HomeScreen: View {
         }
     }
     private func desktop(_ t: String, _ g: Glyph, _ f: @escaping () -> Void) -> some View {
-        Button { Haptics.tap(); f() } label: { VStack(spacing: 5) { Icon(g, size: 22).foregroundStyle(w.tile.ink.color).frame(width: 48, height: 48).background { SurfaceView(w.tile.figure, w.tile.material) }; Text(t).voice(.caption).foregroundStyle(.white).shadow(color: .black.opacity(0.9), radius: 2, y: 1) } }.buttonStyle(.plain).accessibilityLabel(t)
+        Button { Haptics.tap(); f() } label: { VStack(spacing: 5) { Icon(g, size: 22).foregroundStyle(w.tile.ink.color).frame(width: 48, height: 48).background { SurfaceView(w.tile.figure, w.tile.material) }; Text(t).voice(.caption).foregroundStyle(.white).shadow(color: .black.opacity(0.9), radius: 2, y: 1).shadow(color: RGBA(0x0a2f7a, 0.8).color, radius: 3) } }.buttonStyle(.plain).accessibilityLabel(t)
     }
 
     private func bento(_ s: [HomeShelf]) -> some View {
