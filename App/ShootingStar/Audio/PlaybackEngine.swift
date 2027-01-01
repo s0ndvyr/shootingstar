@@ -301,10 +301,15 @@ final class PlaybackEngine {
         return Int64(c)
     }
 
-    /// Seconds into the source.
+    /// The time/pitch unit pulls this many frames ahead of what it delivers, even while bypassed. Measured in EngineTests.
+    private static let lookahead = 3072.0
+
+    /// Seconds into the source, as heard: what the player has handed on minus what is still waiting in the graph.
     var position: Double {
         guard isPlaying, let d = deck, let c = clock(d) else { return held }
-        let local = c - d.base
+        let heard = c - Int64(Self.lookahead / graphRate * d.rate * (stretch.bypass ? 1 : rate))
+        // Until the first new sample is out, the playhead rests where playback was asked to begin.
+        let local = max(heard - d.base, 0)
         if d.next != nil, local > d.timeline.end { return d.duration }
         return min(Double(d.timeline.position(atClock: local)) / d.rate, d.duration)
     }

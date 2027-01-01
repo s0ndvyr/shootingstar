@@ -67,8 +67,8 @@ struct ListTools: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 TextButton("Play", .play, role: .primary) { app.player.play(tracks) }.disabled(tracks.isEmpty)
-                TextButton("Shuffle", .shuffle) { app.player.play(tracks, shuffled: true) }.disabled(tracks.isEmpty)
-                TextButton("Select", .check, active: selection != nil) { selection = selection == nil ? [] : nil }.accessibilityIdentifier("select")
+                GlyphButton(.shuffle, "Shuffle", size: 42) { app.player.play(tracks, shuffled: true) }.disabled(tracks.isEmpty)
+                TextButton("Select", active: selection != nil) { selection = selection == nil ? [] : nil }.accessibilityIdentifier("select")
                 if let sort {
                     Menu {
                         Picker("Sort by", selection: sort.key) { ForEach(TrackSort.Key.allCases, id: \.self) { Text($0.title).tag($0) } }

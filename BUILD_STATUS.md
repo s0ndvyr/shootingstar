@@ -7,8 +7,8 @@
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
 | App unit tests | 27 of 31 pass. Open: the playhead runs about 64 ms ahead of the sound (3 tests), and the vocal stem differs from the reference network more than allowed (1 test) |
-| Interface tests and pictures of all 24 worlds | Written, no completed run yet |
-| Visual review of the worlds in the app | Not done |
+| Interface tests | First complete run: all 24 worlds opened and could be used. The failures were mistakes in the tests (an element looked up by the wrong type, a check made before typing had finished). Corrected, not yet confirmed by a run |
+| Visual review | 23 of 24 worlds reviewed in CI pictures on a simulator. Fixes for see-through navigation, wrapped titles, turning artwork and faint text are in, not yet reviewed |
 | Physical iPhone | Not tested |
 
 ## Needs a real iPhone

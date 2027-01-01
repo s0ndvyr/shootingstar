@@ -34,7 +34,7 @@ extension World {
         slider: SliderStyle(track: Material(.hex(0xd9c2ff, 0.28)), 5, fill: hz(0x86f5e0, 0xff9be0), thumb: .flower(5), 28, Material(.radial([Stop(0, c(0xffffff)), Stop(1, c(0xff9be0))], center: Point(0.5, 0.5), radius: 0.5), shadow: Shadow(c(0xff7fd6), 11))),
         wave: WaveStyle(.beads, played: hz(0x86f5e0, 0xff9be0), rest: c(0xc9b8e8, 0.35), 5, gap: 3, glow: true),
         eq: EQStyle(.none, line: hz(0x86f5e0, 0xc9a2ff, 0xff9be0), 3.5, fill: c(0xb25cff, 0.25), handle: .flower(5), 30, Material(.radial([Stop(0, c(0xffffff)), Stop(1, c(0xff9be0))], center: Point(0.5, 0.5), radius: 0.5), shadow: Shadow(c(0xff7fd6), 13)), glow: true),
-        visualizer: .constellation, icons: IconStyle(weight: 500, filled: true, [.home: "moon.stars.fill", .library: "book.closed.fill", .studio: "wand.and.stars", .record: "mic.fill", .worlds: "sparkles", .playlist: "ladybug.fill", .folder: "key.fill", .album: "seal.fill", .search: "lightbulb.max.fill"]),
+        visualizer: .constellation, icons: IconStyle(weight: 500, filled: true, [.home: "moon.stars.fill", .library: "book.closed.fill", .studio: "wand.and.stars", .record: "mic.fill", .worlds: "sparkles", .playlist: "ladybug.fill", .folder: "key.fill", .album: "seal.fill"]),
         motion: Motion(.bloom, 0.65, bounce: 0.2))
 
     static let cottagecore = World(
@@ -72,7 +72,7 @@ extension World {
         slider: SliderStyle(track: Material(.hex(0x1b1230)), 2.5, .rect, fill: .hex(0xb0164a), thumb: .oval, 30, Material(.radial([Stop(0, c(0x101018)), Stop(0.28, c(0x101018)), Stop(0.3, c(0x1f8f98)), Stop(0.55, c(0x1f8f98)), Stop(0.57, c(0xfff9ec)), Stop(1, c(0xfff9ec))], center: Point(0.5, 0.5), radius: 0.5), edge: .hex(0x1b1230), 2)),
         wave: WaveStyle(.ribbon, played: hz(0xb0164a, 0x1f3bb8), rest: c(0x1b1230, 0.3), 3),
         eq: EQStyle(.cross, line: .hex(0x1b1230), 5, fill: c(0xf4c430, 0.55), handle: .oval, 34, Material(.radial([Stop(0, c(0x101018)), Stop(0.28, c(0x101018)), Stop(0.3, c(0x1f8f98)), Stop(0.55, c(0x1f8f98)), Stop(0.57, c(0xfff9ec)), Stop(1, c(0xfff9ec))], center: Point(0.5, 0.5), radius: 0.5), edge: .hex(0x1b1230), 2.5)),
-        visualizer: .blobs, icons: IconStyle(weight: 800, [.home: "eye.fill", .library: "puzzlepiece.fill", .studio: "scribble.variable", .record: "ear.fill", .worlds: "infinity", .playlist: "fish.fill", .folder: "suitcase.fill", .artist: "theatermasks.fill", .album: "hand.raised.fill", .search: "key.fill"]),
+        visualizer: .blobs, icons: IconStyle(weight: 800, [.home: "eye.fill", .library: "puzzlepiece.fill", .studio: "scribble.variable", .record: "ear.fill", .worlds: "infinity", .playlist: "fish.fill", .folder: "suitcase.fill", .artist: "theatermasks.fill", .album: "hand.raised.fill"]),
         motion: Motion(.sweep, 0.7, bounce: 0.3))
 
     static let rococo = World(
@@ -97,8 +97,8 @@ extension World {
     static let liminal = World(
         id: .liminal, name: "Liminal", tagline: "the music is coming from another room", collection: .fantasy, dark: false,
         palette: Palette(backdrop: 0xb3a86d, ink: 0x242010, panelInk: 0x2a2615, panelSoft: 0x554e30, accent: 0x3b3520, accentInk: 0xf6f0cd, second: 0x5b3f12, line: c(0x2a2615, 0.22)),
-        veil: c(0xd3ca97, 0.5),
-        type: Typography(display: Face("Helvetica Neue", weight: 200, scale: 1.06, tracking: 0.4, .lower), body: Face("Helvetica Neue", weight: 400, scale: 0.95, .lower), numeral: Face("Helvetica Neue", weight: 200)),
+        veil: c(0xd3ca97, 0.68),
+        type: Typography(display: Face("Helvetica Neue", weight: 200, scale: 1.06, tracking: 0.4, .lower), body: Face("Helvetica Neue", weight: 400, scale: 0.95, .lower), numeral: Face("Helvetica Neue", weight: 400)),
         panel: Panel(.rect, Material(.hex(0xddd5a8, 0.93), edge: .hex(0xf3ecc6, 0.9), 1, texture: .carpet), padding: 20),
         button: Control(.rect, Material(.hex(0xe9e2ba, 0.9), edge: .hex(0x8f8555), 0.8), ink: c(0x2a2615), press: .dim),
         primary: Control(.rect, Material(v(0xfffef0, 0xfbf6d4), edge: .hex(0x8f8555), 0.8, shadow: Shadow(c(0xfffbd0, 0.95), 26)), ink: c(0x2a2615), press: .dim),

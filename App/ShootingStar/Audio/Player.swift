@@ -27,6 +27,7 @@ final class Player {
     /// Whether the four stems are playing instead of the mix.
     private(set) var stemGains: [Stem: StemLevel]?
     private(set) var comparison: Comparison?
+    @ObservationIgnored private var restarting: Task<Void, Never>?
     @ObservationIgnored private var savingStems: Task<Void, Never>?
     private(set) var clipped = false
     var problem: String?
@@ -85,6 +86,7 @@ final class Player {
 
     /// Opens the entry at `index`.
     private func open(autoplay: Bool, at seconds: Double = 0) {
+        restarting?.cancel(); restarting = nil
         flushHeard(completed: false)
         comparison = nil; stemGains = nil
         guard let i = index, queue.indices.contains(i), let t = library.snapshot.track(queue[i].track) else { current = nil; engine.unload(); loadedID = nil; stopped(); nowPlaying?.update(); save(); return }
@@ -110,13 +112,23 @@ final class Player {
         sound.songChanged()
     }
 
-    private func start() {
+    private func start(attempt: Int = 0) {
+        restarting?.cancel(); restarting = nil
         guard !isRecording() else { problem = "Stop recording before playing music."; return }
         do {
             try session.usePlayback()
             try engine.play()
             isPlaying = true; lastTick = Date(); startTimer()
-        } catch { stopped(); problem = "Playback could not start. \(error.localizedDescription)" }
+        } catch {
+            stopped()
+            // The system's audio service can be busy for a moment, for example right after a call.
+            guard attempt < 3 else { problem = "Playback could not start. Another app may be holding the sound. Try again in a moment."; return }
+            restarting = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300 * (attempt + 1)))
+                guard !Task.isCancelled, let self, !self.isPlaying, self.loadedID != nil else { return }
+                self.start(attempt: attempt + 1); self.nowPlaying?.update()
+            }
+        }
     }
 
     private func stopped() { isPlaying = false; timer?.invalidate(); timer = nil; clock = position }
@@ -128,7 +140,7 @@ final class Player {
         if loadedID == nil { open(autoplay: true, at: restoredPosition); return }
         start(); nowPlaying?.update()
     }
-    func pause() { guard isPlaying else { return }; engine.pause(); stopped(); nowPlaying?.update(); save() }
+    func pause() { restarting?.cancel(); restarting = nil; guard isPlaying else { return }; engine.pause(); stopped(); nowPlaying?.update(); save() }
     func toggle() { isPlaying ? pause() : play() }
     func seek(_ s: Double) {
         if loadedID == nil { restoredPosition = min(max(0, s), duration) } else { engine.seek(s) }

@@ -9,11 +9,11 @@ final class CoreMLStemEstimator: StemEstimator {
     let frames = 512, bins = 1024
     private let model: MLModel, input: MLMultiArray
 
-    init() throws {
+    /// Work continues in the background, where the GPU is off limits.
+    init(units: MLComputeUnits = .cpuAndNeuralEngine) throws {
         guard let u = Bundle.main.url(forResource: "StemSeparator", withExtension: "mlmodelc") else { throw Problem("The separation model is missing from the app.") }
         let c = MLModelConfiguration()
-        // Work continues in the background, where the GPU is off limits.
-        c.computeUnits = .cpuAndNeuralEngine
+        c.computeUnits = units
         model = try MLModel(contentsOf: u, configuration: c)
         input = try MLMultiArray(shape: [1, 2, NSNumber(value: frames), NSNumber(value: bins)], dataType: .float32)
     }

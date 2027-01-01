@@ -6,7 +6,6 @@ import XCTest
 final class StemTests: XCTestCase {
     /// The converted network must agree with the original one it was made from.
     func testModelMatchesItsReference() throws {
-        let e = try CoreMLStemEstimator()
         var x = [Float](); x.reserveCapacity(2 * 512 * 1024)
         // The same voice-, drum- and bass-like spectrum as Tools/stems/reference.py.
         for _ in 0..<2 { for t in 0..<512 {
@@ -20,14 +19,16 @@ final class StemTests: XCTestCase {
                 x.append(Float(voice + hit * (3 * exp(-hz / 120) + 0.25) + 120 * bump(note, 14)))
             }
         } }
-        let out = try e.estimate(x), ref = try Data(contentsOf: fixture("stem_reference.f32")), n = ref.count / 4 / 4
+        let ref = try Data(contentsOf: fixture("stem_reference.f32")), n = ref.count / 4 / 4
         let want = ref.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-        for (s, stem) in Stem.allCases.enumerated() {
-            let a = Array(want[s * n..<(s + 1) * n]), b = (0..<n).map { out[s][$0 * 257] }
-            let r = residual(a[...], b[...])
-            print("stem model \(stem): \(r) dB")
-            // The bundled weights are stored with 8 bits, which costs a little accuracy.
-            XCTAssertLessThan(r, -15, stem.rawValue)
+        for (units, name) in [(MLComputeUnits.cpuAndNeuralEngine, "default"), (.cpuOnly, "CPU")] {
+            let out = try CoreMLStemEstimator(units: units).estimate(x)
+            for (s, stem) in Stem.allCases.enumerated() {
+                let r = residual(want[(s * n)..<((s + 1) * n)], (0..<n).map { out[s][$0 * 257] }[...])
+                print("stem model \(name) \(stem): \(r) dB")
+                // Three of the four networks are stored with 8-bit weights, which costs a little accuracy.
+                XCTAssertLessThan(r, -15, "\(name) \(stem.rawValue)")
+            }
         }
     }
 

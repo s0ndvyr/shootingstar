@@ -40,6 +40,11 @@ struct RootView: View {
                     .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Content ends where the mini player and navigation begin, so nothing shows through them.
+            .mask {
+                VStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 14) }
+                    .ignoresSafeArea(edges: w.nav.place == .top ? .horizontal : [.top, .horizontal])
+            }
         switch w.nav.place {
         case .top: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .top, spacing: 0) { NavBar().zIndex(5) }
         case .leading: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .leading, spacing: 0) { NavBar() }
@@ -111,6 +116,7 @@ struct Page<Actions: View, Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
+    @Environment(\.dynamicTypeSize) private var type
 
     init(_ title: String, subtitle: String? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }, @ViewBuilder content: () -> Content) { self.title = title; self.subtitle = subtitle; self.actions = actions(); self.content = content() }
 
@@ -120,7 +126,7 @@ struct Page<Actions: View, Content: View>: View {
                 HStack(alignment: .center, spacing: 8) {
                     if !app.path.isEmpty { GlyphButton(.back, "Back", size: 40) { app.back() } }
                     VStack(alignment: w.player.leading || app.path.isEmpty ? .leading : .leading, spacing: 1) {
-                        Text(title).voice(app.path.isEmpty ? .hero : .title).inked().lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                        Text(title).voice(app.path.isEmpty ? .hero : .title).inked().lineLimit(app.path.isEmpty && !type.isAccessibilitySize ? 1 : 2).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
                         if let subtitle { Text(subtitle).voice(.caption).inked(.soft) }
                     }
                     Spacer(minLength: 4)
@@ -139,11 +145,17 @@ private struct NoticeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     var body: some View {
+        ZStack {
+            if app.problem != nil { Color.black.opacity(0.35).ignoresSafeArea().transition(.opacity).accessibilityHidden(true) }
+            message
+        }
+    }
+    private var message: some View {
         VStack {
             if let p = app.problem {
                 PanelView("Something went wrong", glyph: .info, onClose: { app.problem = nil }) {
                     VStack(alignment: .leading, spacing: 10) { Text(p).voice(.body).inked(); TextButton("OK", role: .primary, wide: true) { app.problem = nil } }
-                }.padding(20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityAddTraits(.isModal)
+                }.background { FigureShape(w.panel.figure).fill(w.palette.backdrop.color) }.padding(20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityAddTraits(.isModal)
             } else if let n = app.notice {
                 Text(n).voice(.label).inked().environment(\.ground, .panel).padding(.horizontal, 18).padding(.vertical, 12).background { SurfaceView(w.panel.figure.forText, w.panel.material) }.padding(.horizontal, 24).padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity)).onTapGesture { app.notice = nil }

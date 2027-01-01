@@ -30,7 +30,7 @@ extension World {
         frame: Frame(.rounded(4), border: v(0x2a242f, 0x141017), 14, shadow: Shadow(c(0x000000, 0.8), 10, y: 6), ornament: .tape),
         nav: Navigation(.docked, .row, labels: .only, bar: Panel(.rect, Material(v(0x2b2532, 0x15111a), edge: .hex(0x6d627a), 1.5, texture: .brushed), padding: 8), item: Control(.rounded(3), Material(v(0x4a4254, 0x2c2534), edge: v(0x8b8098, 0x120d18), 1.5, shadow: Shadow(c(0x000000, 0.9), 0, y: 4)), ink: c(0xe3d9ea), press: .sink), selected: Control(.rounded(3), Material(v(0x1d1723, 0x2b2432), edge: .hex(0xff6fae), 1.5, shadow: Shadow(c(0xff4e88, 0.6), 8)), ink: c(0xff8fc0), press: .sink), size: 40),
         home: .ledger, card: .spine, row: .ruled,
-        player: PlayerLayout(.titleFirst, art: 0.82, motion: .spin, transport: .strip),
+        player: PlayerLayout(.titleFirst, art: 0.82, motion: .sway, transport: .strip),
         slider: SliderStyle(track: Material(.hex(0x0a0610), edge: .hex(0x6d627a), 1), 14, .rounded(2), fill: hz(0x5eeaff, 0xff6fae), thumb: .rounded(2), 24, Material(v(0xe9e2ee, 0x8d8199), edge: .hex(0x120d18), 1.5), segments: 24),
         wave: WaveStyle(.glitch, played: .hex(0xff8fc0), rest: c(0xcbbcd8, 0.4), 3, gap: 2),
         eq: EQStyle(.scope, line: .hex(0x5eeaff), 2.5, fill: c(0xff4e88, 0.18), handle: .rect, 20, Material(.hex(0xf6efff), edge: .hex(0xff4e88), 2), glow: true),

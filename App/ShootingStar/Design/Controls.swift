@@ -208,7 +208,7 @@ struct WorldSlider: View {
             }.frame(height: h)
         }
         .animation(.easeOut(duration: 0.1), value: start == nil)
-        .accessibilityElement().accessibilityLabel(label).accessibilityValue(format(value))
+        .accessibilityElement().accessibilityLabel(label).accessibilityValue(format(value)).accessibilityIdentifier("slider-\(label)")
         .accessibilityAdjustableAction { d in editing(true); value = real(unit(value) + (d == .increment ? 0.05 : -0.05)); editing(false) }
         .accessibilityAction(named: "Reset") { if let reset { value = reset } }
     }

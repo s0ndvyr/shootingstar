@@ -47,7 +47,7 @@ final class FlowTests: AppCase {
 
     func testSearch() {
         launch(); see(id("nav-library"), 60); id("nav-library").tap(); app.buttons["Search"].firstMatch.tap(); let f = id("search-field"); see(f); f.tap(); f.typeText("tidal")
-        see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tidal'")).firstMatch, 5); XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch.exists)
+        see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tidal'")).firstMatch, 5); XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch.waitForNonExistence(timeout: 5), "Other songs leave the results")
     }
 
     func testChangingWorldKeepsPlaying() {
@@ -58,7 +58,7 @@ final class FlowTests: AppCase {
     func testEmptyLibraryOffersAWayIn() { launch("aurora", ["-empty", "1"], fresh: true); see(app.buttons["Import Music"].firstMatch, 30); shot("empty"); app.buttons["Import Music"].firstMatch.tap(); see(app.navigationBars.firstMatch, 10, "The file browser opens") }
 
     func testStudioTabs() {
-        launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(app.sliders["Bass"].firstMatch, 60)
+        launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60)
         for t in ["Effects", "Adjust", "Stems", "Edit", "Export"] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); XCTAssertEqual(app.state, .runningForeground) ; shot("studio-\(t)") }
     }
 }
@@ -72,7 +72,7 @@ final class WorldTour: AppCase {
         for w in Self.worlds.enumerated().filter({ $0.offset % 3 == part }).map(\.element) {
             launch(w, ["-playing", "1"]); let m = id("mini-player"); see(m, 60, w); Thread.sleep(forTimeInterval: 1); shot("\(w)-1-home")
             m.tap(); see(id("player-play"), 6, w); Thread.sleep(forTimeInterval: 1.2); shot("\(w)-2-player")
-            launch(w, ["-playing", "1", "-screen", "studio"]); see(app.sliders["Bass"].firstMatch, 20, w); shot("\(w)-3-studio")
+            launch(w, ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 20, w); shot("\(w)-3-studio")
             launch(w, ["-playing", "1", "-screen", "songs"]); see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch, 20, w); shot("\(w)-4-songs")
         }
     }

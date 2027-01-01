@@ -68,7 +68,7 @@ extension World {
         frame: Frame(.chamfer(18), border: metal(0xffffff, 0x9aa5ce, 0x454d80, 0xf2f5ff), 7, gloss: .diagonal(0.5), shadow: Shadow(c(0x2b3270, 0.45), 14, y: 8), ornament: .disc),
         nav: Navigation(.docked, .row, labels: .selected, bar: Panel(.wave, Material(metal(0xfafbff, 0xb4bddb, 0x8590bb, 0xdfe4fb), edge: .hex(0xffffff), 1.5, shadow: Shadow(c(0x2b3270, 0.4), 10, y: -3)), padding: 6), selected: Control(.slant(12), Material(hz(0xb0107f, 0x5a1fd1, 0x1f5fd0), edge: .hex(0xffffff, 0.9), 1.5, gloss: .top(0.45), shadow: Shadow(c(0x5a1fd1, 0.5), 8)), ink: c(0xffffff), press: .tilt), size: 46),
         home: .console, card: .panel, row: .separate,
-        player: PlayerLayout(.artFirst, art: 0.64, motion: .spin, transport: .arc(18), ring: true),
+        player: PlayerLayout(.artFirst, art: 0.64, motion: .float, transport: .arc(18), ring: true),
         slider: SliderStyle(track: Material(v(0x4a5284, 0xaeb7da), edge: .hex(0xffffff), 1), 8, .slant(5), fill: hz(0x3ce5ff, 0xd24cf0), thumb: .slant(6), 26, Material(metal(0xffffff, 0xaab4d8, 0x5a6498, 0xf0f3ff), edge: .hex(0x39406f), 1)),
         wave: WaveStyle(.needles, played: v(0x1f5fd0, 0xb0107f), rest: c(0x5a63a8, 0.4), 2, gap: 2),
         eq: EQStyle(.scope, line: hz(0x1f5fd0, 0x5a1fd1, 0xd11f97), 3.5, fill: c(0x9a5cff, 0.25), handle: .diamond, 26, Material(metal(0xffffff, 0xaab4d8, 0x5a6498, 0xf0f3ff), edge: .hex(0x5a1fd1), 2), glow: true),
@@ -97,7 +97,7 @@ extension World {
     static let dreamcore = World(
         id: .dreamcore, name: "Dreamcore", tagline: "You have been here before, asleep", collection: .classic, dark: false,
         palette: Palette(backdrop: 0xe6cdea, ink: 0x3b2763, panelInk: 0x3b2763, panelSoft: 0x67538c, accent: 0x7a3fb8, accentInk: 0xffffff, second: 0xb53f79, line: c(0x8a6fc0, 0.3)),
-        veil: c(0xfbeff6, 0.4),
+        veil: c(0xfbeff6, 0.6),
         type: Typography(display: Face("Didot", .serif, weight: 400, scale: 1.1, tracking: 1.2, .lower), body: Face("Palatino", .serif, weight: 400, scale: 1.02), numeral: Face("Didot", .serif, weight: 400, scale: 1.05)),
         panel: Panel(.rounded(38), Material(.linear([Stop(0, c(0xffffff, 0.86)), Stop(0.5, c(0xfbe6f1, 0.8)), Stop(1, c(0xe2dcfb, 0.84))], from: Point(0, 0), to: Point(0.4, 1)), edge: .hex(0xffffff, 0.9), 1, shadow: Shadow(c(0xc58bd6, 0.5), 26, y: 12)), padding: 18),
         button: Control(.blob(2), Material(.linear([Stop(0, c(0xffffff)), Stop(1, c(0xf0d3ea))], from: Point(0, 0), to: Point(0, 1)), shadow: Shadow(c(0xb787cf, 0.55), 12, y: 7)), ink: c(0x4a2f78), press: .ripple),
@@ -110,7 +110,7 @@ extension World {
         slider: SliderStyle(track: Material(.hex(0xffffff, 0.8), shadow: Shadow(c(0xb787cf, 0.4), 4)), 6, fill: hz(0xffbcd7, 0xa98bf0), thumb: .blob(4), 28, Material(.radial([Stop(0, c(0xffffff)), Stop(1, c(0xe7c8f0))], center: Point(0.4, 0.3), radius: 0.8), shadow: Shadow(c(0xa57fc9, 0.6), 7, y: 4))),
         wave: WaveStyle(.ribbon, played: hz(0xd95f9c, 0x7a3fb8), rest: c(0x9a7fc8, 0.35), 2),
         eq: EQStyle(.none, line: hz(0xe77fb0, 0x8f6be0), 5, fill: c(0xffbcd7, 0.4), handle: .blob(1), 30, Material(.radial([Stop(0, c(0xffffff)), Stop(1, c(0xffc9e0))], center: Point(0.4, 0.3), radius: 0.8), shadow: Shadow(c(0xa57fc9, 0.6), 8, y: 5))),
-        visualizer: .ribbons, icons: IconStyle(weight: 300, [.home: "door.left.hand.open", .library: "moon", .studio: "eye", .record: "mouth", .worlds: "cloud", .playlist: "stairs", .folder: "door.left.hand.closed", .search: "eye"]),
+        visualizer: .ribbons, icons: IconStyle(weight: 300, [.home: "door.left.hand.open", .library: "moon", .studio: "eye", .record: "mouth", .worlds: "cloud", .playlist: "stairs", .folder: "door.left.hand.closed"]),
         motion: Motion(.drift, 0.9, bounce: 0.12))
 
     static let aurora = World(
