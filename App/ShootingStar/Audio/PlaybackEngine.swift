@@ -32,6 +32,10 @@ final class PlaybackEngine {
         init(_ s: AudioSource, _ f: AVAudioFile, _ p: [AVAudioPlayerNode]) { source = s; gains = s.gains; files = [f]; players = p }
         var rate: Double { files[0].processingFormat.sampleRate }
         var duration: Double { Double(files[0].length) / rate }
+        /// Mixers place a mono input between the speakers 3 dB down, which would make mono songs quieter than stereo ones.
+        /// Any stereo companions are lowered to match, and the sound chain makes up the difference.
+        var hasMono: Bool { files.contains { $0.processingFormat.channelCount == 1 } }
+        func level(_ i: Int) -> Float { i < gains.count ? gains[i] * (hasMono && files[i].processingFormat.channelCount == 2 ? Float(0.5).squareRoot() : 1) : 1 }
     }
 
     nonisolated static func open(_ url: URL) throws -> AVAudioFile {
@@ -70,7 +74,7 @@ final class PlaybackEngine {
     init(offline: AVAudioFormat? = nil) {
         self.offline = offline
         (effectNode, effect) = EffectUnit.make()
-        if let offline { try? engine.enableManualRenderingMode(.offline, format: offline, maximumFrameCount: 4096) }
+        if let offline { try? engine.enableManualRenderingMode(.offline, format: offline, maximumFrameCount: 1024) }
         build()
     }
 
@@ -218,7 +222,7 @@ final class PlaybackEngine {
         let g = generation
         guard s.length > 0 else { return }
         // The callback fires on stop() as well; the generation tells a real ending from a flush.
-        p.scheduleSegment(f, startingFrame: s.source, frameCount: AVAudioFrameCount(s.length), at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        p.scheduleSegment(f, startingFrame: s.source, frameCount: AVAudioFrameCount(s.length), at: nil, completionCallbackType: offline == nil ? .dataPlayedBack : .dataRendered) { [weak self] _ in
             guard last else { return }
             Task { @MainActor in self?.finished(g) }
         }
@@ -308,7 +312,7 @@ final class PlaybackEngine {
     // MARK: Sound
 
     func setGains(_ g: [Float]) { deck?.gains = g; applyGains() }
-    private func applyGains() { guard let d = deck else { return }; for (p, g) in zip(d.players, d.gains) { p.volume = g } }
+    private func applyGains() { guard let d = deck else { return }; for (i, p) in d.players.enumerated() { p.volume = d.level(i) }; applySound() }
 
     func setRate(_ r: Double, cents c: Double) { rate = min(max(r, 0.25), 4); cents = min(max(c, -2400), 2400); applyRate() }
     private func applyRate() {
@@ -318,5 +322,5 @@ final class PlaybackEngine {
     }
 
     func setSound(_ s: SoundProfile, gainDB: Double, bpm: Double?) { sound = s; soundGain = gainDB; self.bpm = bpm; applySound() }
-    private func applySound() { effect.chain.apply(sound, trackGainDB: soundGain, bpm: bpm) }
+    private func applySound() { effect.chain.apply(sound, trackGainDB: soundGain + (deck?.hasMono == true ? 10 * log10(2) : 0), bpm: bpm) }
 }

@@ -34,7 +34,7 @@ public final class DSPChain: @unchecked Sendable {
     private var delay: DelayStage
     private var reverb: ReverbStage
     private var limiter: LimiterStage
-    private var pre = Glide(1), out = Glide(1), dryMix = Glide(0)
+    private var pre = Glide(1), track = Glide(1), out = Glide(1), dryMix = Glide(0)
     private var first = true
     private var k = 0.001
     private let maxBlock = 512
@@ -95,7 +95,9 @@ public final class DSPChain: @unchecked Sendable {
         let sr = sampleRate
         exchange.publish { p in
             p[Slot.eqOn] = s.equalizer.enabled ? 1 : 0
-            p[Slot.preGain] = decibelsToGain(head + trackGainDB)
+            p[Slot.preGain] = decibelsToGain(head)
+            // Applied before the dry copy is taken: bypassing the sound must not change a song's own volume.
+            p[Slot.trackGain] = decibelsToGain(trackGainDB)
             p[Slot.outGain] = decibelsToGain(s.gainDB)
             p[Slot.bypass] = s.bypassed ? 1 : 0
             p[Slot.filterOn] = s.filter.enabled ? 1 : 0
@@ -145,6 +147,9 @@ public final class DSPChain: @unchecked Sendable {
             let l = left + at, r = right + at
             for j in 0..<n {
                 inPeak = max(inPeak, abs(l[j]), abs(r[j]))
+                if track.isMoving { track.step(k) }
+                let own = Float(track.value)
+                l[j] *= own; r[j] *= own
                 dryL[j] = l[j]; dryR[j] = r[j]
                 if pre.isMoving { pre.step(k) }
                 let g = Float(pre.value)
@@ -187,8 +192,8 @@ public final class DSPChain: @unchecked Sendable {
     private func adopt(_ p: UnsafePointer<Double>) {
         let snap = first
         first = false
-        pre.target = p[Slot.preGain]; out.target = p[Slot.outGain]; dryMix.target = p[Slot.bypass]
-        if snap { pre.snap(); out.snap(); dryMix.snap() }
+        pre.target = p[Slot.preGain]; track.target = p[Slot.trackGain]; out.target = p[Slot.outGain]; dryMix.target = p[Slot.bypass]
+        if snap { pre.snap(); track.snap(); out.snap(); dryMix.snap() }
         eq.set(p, enabled: p[Slot.eqOn] > 0.5, snap: snap)
         filter.set(p, snap: snap); comp.set(p, snap: snap)
         sat.set(on: p[Slot.satOn], shape: p[Slot.satShape], drive: p[Slot.satDrive], tone: p[Slot.satTone], mix: p[Slot.satMix], snap: snap)

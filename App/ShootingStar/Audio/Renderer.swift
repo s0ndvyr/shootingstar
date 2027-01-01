@@ -101,6 +101,8 @@ enum Renderer {
         let format = AVAudioFormat(standardFormatWithSampleRate: out.sampleRate, channels: 2)!
         let engine = AVAudioEngine()
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
+        // See PlaybackEngine.Deck: mono sits 3 dB low in a mixer.
+        let mono = files.contains { $0.processingFormat.channelCount == 1 }, gainDB = r.gainDB + (mono ? 10 * log10(2) : 0)
         let bus = AVAudioMixerNode(), stretch = AVAudioUnitTimePitch(), fx = EffectUnit.make()
         let players = files.map { _ in AVAudioPlayerNode() }
         ([bus, stretch, fx.node] + players).forEach(engine.attach)
@@ -110,16 +112,17 @@ enum Renderer {
         var last: AVAudioNode = bus
         if stretched { stretch.rate = Float(r.speed); stretch.pitch = Float(r.cents); engine.connect(last, to: stretch, format: format); last = stretch }
         if let sound = r.sound {
-            fx.unit.chain.apply(sound, trackGainDB: r.gainDB, bpm: r.bpm)
+            fx.unit.chain.apply(sound, trackGainDB: gainDB, bpm: r.bpm)
             engine.connect(last, to: fx.node, format: format); last = fx.node
         }
         engine.connect(last, to: engine.mainMixerNode, format: format)
-        if r.sound == nil { engine.mainMixerNode.outputVolume = Float(decibelsToGain(r.gainDB)) }
+        // Mixer volumes stop at unity, so a plain gain is applied to the samples themselves.
+        let plain = r.sound == nil ? Float(decibelsToGain(gainDB)) : 1
         engine.prepare(); try engine.start()
         if stretched { skip += Int(stretch.auAudioUnit.latency * out.sampleRate) }
         if r.sound != nil { skip += fx.unit.chain.latencyFrames }
         for (i, (f, p)) in zip(files, players).enumerated() {
-            p.volume = i < r.gains.count ? r.gains[i] : 1
+            p.volume = (i < r.gains.count ? r.gains[i] : 1) * (mono && f.processingFormat.channelCount == 2 ? Float(0.5).squareRoot() : 1)
             let sr = f.processingFormat.sampleRate
             for k in keep {
                 let a = AVAudioFramePosition((k.lowerBound * sr).rounded()), b = min(AVAudioFramePosition((k.upperBound * sr).rounded()), f.length)
@@ -154,7 +157,7 @@ enum Renderer {
             n = min(n, frames - written)
             for i in 0..<n {
                 let t = written + i
-                var g: Float = 1
+                var g = plain
                 if t < inN { let x = Float(t) / Float(inN); g *= x * x * (3 - 2 * x) }
                 if outN > 0, t >= body - outN { let x = max(0, Float(body - t) / Float(outN)); g *= x * x * (3 - 2 * x) }
                 for c in 0..<2 {

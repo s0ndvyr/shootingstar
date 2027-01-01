@@ -13,7 +13,8 @@ enum Slot {
     static let delayOn = 32, delayTime = 33, delayFeedback = 34, delayMix = 35, delayTone = 36, delayPing = 37
     static let reverbOn = 38, reverbSpace = 39, reverbDecay = 40, reverbPre = 41, reverbMix = 42
     static let limiterOn = 43, limiterCeiling = 44, limiterRelease = 45
-    static let bands = 46, bandStride = 5 // on, kind, freq, gain, q
+    static let trackGain = 46
+    static let bands = 47, bandStride = 5 // on, kind, freq, gain, q
     static let count = bands + EqualizerSettings.bandCount * bandStride
 }
 

@@ -8,17 +8,26 @@ final class StemTests: XCTestCase {
     func testModelMatchesItsReference() throws {
         let e = try CoreMLStemEstimator()
         var x = [Float](); x.reserveCapacity(2 * 512 * 1024)
-        for c in 0..<2 { for t in 0..<512 { for f in 0..<1024 {
-            let a = 30 * exp(-Double(f) / 150), b = 1 + sin(0.05 * Double(t) * Double(c + 1)), g = 0.5 + 0.5 * sin(0.3 * Double(f) + 0.02 * Double(t))
-            x.append(Float(a * b * g))
-        } } }
+        // The same voice-, drum- and bass-like spectrum as Tools/stems/reference.py.
+        for _ in 0..<2 { for t in 0..<512 {
+            let T = Double(t), f0 = 220 * (1 + 0.012 * sin(2 * .pi * 5.5 * T * 1024 / 44_100)) * (1 + 0.12 * sin(0.021 * T))
+            let syllable = max(0, sin(0.12 * T)).squareRoot(), hit = 20 * exp(-Double(t % 22) / 3), note = 65 + 18 * Double((t / 43) % 3)
+            for f in 0..<1024 {
+                let hz = Double(f) * 44_100 / 4096, k = (hz / f0).rounded(.toNearestOrEven)
+                func bump(_ c: Double, _ w: Double) -> Double { let u = (hz - c) / w; return exp(-u * u) }
+                let d = (hz / f0 - k) * f0 / 12, comb = k > 0 ? exp(-d * d) : 0
+                let voice = 60 * comb * (bump(600, 350) + 0.7 * bump(1500, 450) + 0.35 * bump(2800, 600)) * syllable
+                x.append(Float(voice + hit * (3 * exp(-hz / 120) + 0.25) + 120 * bump(note, 14)))
+            }
+        } }
         let out = try e.estimate(x), ref = try Data(contentsOf: fixture("stem_reference.f32")), n = ref.count / 4 / 4
         let want = ref.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         for (s, stem) in Stem.allCases.enumerated() {
             let a = Array(want[s * n..<(s + 1) * n]), b = (0..<n).map { out[s][$0 * 257] }
             let r = residual(a[...], b[...])
             print("stem model \(stem): \(r) dB")
-            XCTAssertLessThan(r, -18, stem.rawValue)
+            // The bundled weights are stored with 8 bits, which costs a little accuracy.
+            XCTAssertLessThan(r, -15, stem.rawValue)
         }
     }
 

@@ -1,0 +1,188 @@
+import StarLibrary
+import StarThemes
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var visited: Set<Section> = [.home]
+
+    var body: some View {
+        @Bindable var app = app
+        let w = app.world, calm = reduceMotion || app.settings.calm
+        ZStack {
+            SceneView(world: w).id(w.id).transition(.opacity)
+            w.veil.color.opacity(app.section == .home && app.path.isEmpty && !app.playerShown ? 0.5 : app.section == .worlds ? 0.7 : 1).ignoresSafeArea().allowsHitTesting(false)
+            shell(w, calm)
+                .opacity(app.playerShown ? 0 : 1).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
+            if app.playerShown { PlayerScreen().transition(w.entrance(calm: calm)).zIndex(2) }
+            NoticeView().zIndex(3)
+        }
+        .environment(\.world, w).environment(\.calm, calm)
+        .preferredColorScheme(w.scheme).tint(w.palette.accent.color)
+        .sheet(item: $app.sheet) { SheetView(sheet: $0).environment(\.world, w).environment(\.calm, calm).environment(app) }
+        .sheet(isPresented: Bindable(app.importer).isPresented) { ImportSheet().environment(\.world, w).environment(\.calm, calm).environment(app) }
+        .fileImporter(isPresented: $app.choosingFiles, allowedContentTypes: Importer.types, allowsMultipleSelection: true) { r in
+            switch r { case .success(let u): app.importer.add(u, into: app.currentFolder, keepFolders: app.settings.keepFolders); case .failure(let e): app.library.problem = e.localizedDescription }
+        }
+        .onOpenURL { app.importer.add([$0]) }
+        .onChange(of: app.section) { visited.insert(app.section) }
+        .onChange(of: phase) { if phase == .background { Task { await app.player.saveNow() } } }
+        .animation(.easeInOut(duration: calm ? 0.2 : 0.8), value: w.id)
+    }
+
+    @ViewBuilder private func shell(_ w: World, _ calm: Bool) -> some View {
+        let pages = ZStack {
+            ForEach(Section.allCases.filter { visited.contains($0) || $0 == app.section }) { s in
+                let on = s == app.section
+                SectionStack(section: s, active: on && !app.playerShown).modifier(EntranceModifier(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1)).opacity(on ? 1 : 0)
+                    .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        switch w.nav.place {
+        case .top: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .top, spacing: 0) { NavBar().zIndex(5) }
+        case .leading: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .leading, spacing: 0) { NavBar() }
+        case .trailing: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .trailing, spacing: 0) { NavBar() }
+        default: pages.safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: w.nav.place == .floating ? 10 : 6) { MiniPlayer(); NavBar() } }
+        }
+    }
+}
+
+extension AppModel {
+    /// The folder on screen, so imports land where the listener is looking.
+    var currentFolder: UUID? {
+        if case .container(let id) = path.last, library.snapshot.container(id)?.kind == .folder { return id }
+        return nil
+    }
+}
+
+/// One destination and the pages opened from it. Pages underneath stay alive, so scroll positions survive.
+private struct SectionStack: View {
+    let section: Section, active: Bool
+    @Environment(AppModel.self) private var app
+    @Environment(\.world) private var w
+    @Environment(\.calm) private var calm
+    @GestureState private var pull = 0.0
+
+    var body: some View {
+        let path = app.stacks[section] ?? []
+        ZStack {
+            root.opacity(path.isEmpty ? 1 : 0).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
+            ForEach(Array(path.enumerated()), id: \.offset) { i, r in
+                let top = i == path.count - 1
+                RouteView(route: r).opacity(top ? 1 : 0).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
+            }
+        }
+        .overlay(alignment: .leading) {
+            if !path.isEmpty {
+                Color.clear.frame(width: 16).contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 8).updating($pull) { d, s, _ in s = max(0, d.translation.width) }.onEnded { if $0.predictedEndTranslation.width > 130 { app.back() } })
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAction(.escape) { if !path.isEmpty { app.back() } }
+    }
+
+    @ViewBuilder private var root: some View {
+        switch section { case .home: HomeScreen(); case .library: LibraryScreen(); case .studio: StudioScreen(); case .record: RecordScreen(); case .worlds: WorldsScreen() }
+    }
+}
+
+struct RouteView: View {
+    let route: Route
+    var body: some View {
+        switch route {
+        case .songs: TracksScreen(kind: .songs); case .singles: TracksScreen(kind: .singles); case .favorites: TracksScreen(kind: .favorites)
+        case .added: TracksScreen(kind: .added); case .recordings: TracksScreen(kind: .recordings)
+        case .albums: AlbumsScreen(); case .artists: ArtistsScreen(); case .album(let id): AlbumScreen(id: id); case .artist(let id): ArtistScreen(id: id)
+        case .containers(let k): ContainersScreen(kind: k); case .container(let id): ContainerScreen(id: id)
+        case .history: HistoryScreen(); case .search: SearchScreen(); case .stats: StatsScreen(); case .duplicates: DuplicatesScreen(); case .trash: TrashScreen()
+        case .storage: StorageScreen(); case .settings: SettingsScreen(); case .about: AboutScreen()
+        }
+    }
+}
+
+/// Standard page: a title in the world's hand, actions, scrolling content.
+struct Page<Actions: View, Content: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var actions: Actions
+    @ViewBuilder var content: Content
+    @Environment(AppModel.self) private var app
+    @Environment(\.world) private var w
+
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }, @ViewBuilder content: () -> Content) { self.title = title; self.subtitle = subtitle; self.actions = actions(); self.content = content() }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 8) {
+                    if !app.path.isEmpty { GlyphButton(.back, "Back", size: 40) { app.back() } }
+                    VStack(alignment: w.player.leading || app.path.isEmpty ? .leading : .leading, spacing: 1) {
+                        Text(title).voice(app.path.isEmpty ? .hero : .title).inked().lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                        if let subtitle { Text(subtitle).voice(.caption).inked(.soft) }
+                    }
+                    Spacer(minLength: 4)
+                    actions
+                }.padding(.top, 8)
+                content
+            }
+            .padding(.horizontal, 16).padding(.bottom, 24)
+        }
+        .scrollIndicators(.automatic).scrollDismissesKeyboard(.interactively)
+    }
+}
+
+/// Short messages and problems.
+private struct NoticeView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.world) private var w
+    var body: some View {
+        VStack {
+            if let p = app.problem {
+                PanelView("Something went wrong", glyph: .info, onClose: { app.problem = nil }) {
+                    VStack(alignment: .leading, spacing: 10) { Text(p).voice(.body).inked(); TextButton("OK", role: .primary, wide: true) { app.problem = nil } }
+                }.padding(20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityAddTraits(.isModal)
+            } else if let n = app.notice {
+                Text(n).voice(.label).inked().environment(\.ground, .panel).padding(.horizontal, 18).padding(.vertical, 12).background { SurfaceView(w.panel.figure.forText, w.panel.material) }.padding(.horizontal, 24).padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity)).onTapGesture { app.notice = nil }
+                    .task(id: n) { AccessibilityNotification.Announcement(n).post(); try? await Task.sleep(for: .seconds(n.count > 60 ? 6 : 2.6)); if app.notice == n { app.notice = nil } }
+            }
+            Spacer()
+        }.animation(.spring(duration: 0.35), value: app.problem).animation(.spring(duration: 0.35), value: app.notice)
+    }
+}
+
+/// Always within reach while something is loaded.
+struct MiniPlayer: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.world) private var w
+    var body: some View {
+        if let t = app.player.current {
+            let p = app.player
+            HStack(spacing: 10) {
+                Button { app.withWorldAnimation { app.playerShown = true } } label: {
+                    HStack(spacing: 10) {
+                        ArtworkView(name: t.artwork, seed: t.title, look: .row).frame(width: 42, height: 42)
+                        VStack(alignment: .leading, spacing: 1) { Text(t.title).voice(.label).inked().lineLimit(1); Text(t.displayArtist).voice(.caption).inked(.soft).lineLimit(1) }
+                        Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Now playing: \(t.title) by \(t.displayArtist)").accessibilityHint("Opens the player").accessibilityIdentifier("mini-player")
+                GlyphButton(p.isPlaying ? .pause : .play, p.isPlaying ? "Pause" : "Play", role: .primary, size: 40) { p.toggle() }
+                BareButton(.next, "Next song") { p.next() }.disabled(!p.hasNext).opacity(p.hasNext ? 1 : 0.35)
+            }
+            .environment(\.ground, .panel)
+            .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 6)
+            .background {
+                let f = w.panel.figure
+                SurfaceView(f == .wave || f == .leaf ? .rounded(20) : { if case .rounded(let r) = f { return .rounded(min(r, 22)) }; if case .slant = f { return .slant(8) }; return f }(), w.panel.material)
+            }
+            .overlay(alignment: .bottom) {
+                GeometryReader { g in Capsule().fill(w.slider.fill.style).frame(width: max(2, g.size.width * (p.duration > 0 ? p.clock / p.duration : 0)), height: 2.5) }.frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -24 { app.withWorldAnimation { app.playerShown = true } } })
+        }
+    }
+}
