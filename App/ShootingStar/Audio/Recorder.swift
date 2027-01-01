@@ -8,12 +8,14 @@ final class Recorder: NSObject, AVAudioRecorderDelegate {
     enum Phase: Equatable { case idle, recording, paused, saving }
     private(set) var phase = Phase.idle
     private(set) var elapsed = 0.0
-    private(set) var level: Float = 0, peak: Float = 0
+    private(set) var level: Float = 0
+    private(set) var peak: Float = 0
     /// Recent loudness, newest last, for the live waveform.
     private(set) var history: [Float] = []
     private(set) var denied = false
     var problem: String?
-    var name = "", folder: UUID?
+    var name = ""
+    var folder: UUID?
 
     @ObservationIgnored private var recorder: AVAudioRecorder?
     @ObservationIgnored private var journal: RecordingSession?

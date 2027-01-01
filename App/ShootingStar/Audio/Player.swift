@@ -22,7 +22,8 @@ final class Player {
     /// Updated a few times per second; views that need more ask `position` directly.
     private(set) var clock = 0.0
     private(set) var loop: ClosedRange<Double>?
-    private(set) var speed = 1.0, cents = 0.0
+    private(set) var speed = 1.0
+    private(set) var cents = 0.0
     /// Whether the four stems are playing instead of the mix.
     private(set) var stemGains: [Stem: StemLevel]?
     private(set) var comparison: Comparison?
@@ -39,7 +40,9 @@ final class Player {
     @ObservationIgnored private(set) var nowPlaying: NowPlaying?
     @ObservationIgnored private var original: [Entry] = []
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var heard = 0.0, began = Date(), lastTick = Date()
+    @ObservationIgnored private var heard = 0.0
+    @ObservationIgnored private var began = Date()
+    @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var resumeAfterInterruption = false
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var loadedID: UUID?

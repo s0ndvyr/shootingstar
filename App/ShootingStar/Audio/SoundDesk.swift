@@ -10,11 +10,14 @@ final class SoundDesk {
     /// True when the current song carries its own sound.
     private(set) var own = false
     private(set) var slot = 0
-    private(set) var canUndo = false, canRedo = false
+    private(set) var canUndo = false
+    private(set) var canRedo = false
 
     @ObservationIgnored private var slots: [SoundProfile?] = [nil, nil]
     @ObservationIgnored private var shared = SoundProfile()
-    @ObservationIgnored private var past: [SoundProfile] = [], future: [SoundProfile] = [], lastEdit = Date.distantPast
+    @ObservationIgnored private var past: [SoundProfile] = []
+    @ObservationIgnored private var future: [SoundProfile] = []
+    @ObservationIgnored private var lastEdit = Date.distantPast
     @ObservationIgnored private var saves: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let engine: PlaybackEngine
