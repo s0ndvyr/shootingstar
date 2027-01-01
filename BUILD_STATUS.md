@@ -6,9 +6,9 @@
 |---|---|
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
-| App unit tests | All 33 pass |
+| App unit tests | 32 of 33 passed on `e2df38a`; the other was a wrong expectation in a new test, now corrected and waiting for a run |
 | Interface tests | On `5b0a009`: all flows pass, including exporting a song, and 23 of 24 worlds pass every step. In Y2K Cyber the first tap on the mini player had no effect; the log shows the touch reached the app while the simulator's SpringBoard was stalled for over 5 seconds. The test now taps again in that case and reports it |
-| Crash seen once in CI | The crash report was lost, so the cause is **probable, not proven**: the audio hardware changes sample rate just after the first song starts, which stops the engine, and starting a player at that moment ends the app. That can no longer end the app: the engine is restarted, and a refused start is retried |
+| Crash at launch, seen twice in CI | **Cause found in a crash report.** The app set up the audio hardware while launching; on an overloaded simulator the system's audio service did not answer, and the system ended the app. The hardware is now set up when something first plays. Not yet confirmed by repeated runs |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 

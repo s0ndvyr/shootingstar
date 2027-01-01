@@ -106,8 +106,15 @@ final class EngineTests: XCTestCase {
         e.engine.stop(); e.seek(0.5); XCTAssertTrue(e.isPlaying); XCTAssertTrue(e.engine.isRunning)
         let y = try await e.render(20_000)[0]; XCTAssertGreaterThan(rms(y[8_000...]), 0.01, "Sound comes back")
         e.engine.stop(); e.setLoop(0.1...0.6); XCTAssertTrue(e.engine.isRunning)
-        // The engine may also stop after the check. Without the guard, this line ends the process.
-        e.engine.stop(); let stray = AVAudioPlayerNode(); e.engine.attach(stray); XCTAssertFalse(StarPlay(stray, nil))
+        // Playing a node that has no engine raises an exception, which the guard has to turn into an answer.
+        XCTAssertFalse(StarPlay(AVAudioPlayerNode(), nil))
+    }
+
+    /// Setting up the hardware can take the system seconds, or fail fatally. Opening the app must not depend on it.
+    func testNothingTouchesTheHardwareBeforePlaying() throws {
+        let box = try Sandbox(), x = noise(44_100), e = PlaybackEngine()
+        try e.load(AudioSource(id: UUID(), url: try box.write([x, x]))); e.setRate(1.2, cents: 0); e.setSound(SoundProfile(), gainDB: 0, bpm: nil); e.level = 0.5; e.seek(0.4)
+        XCTAssertFalse(e.isConnected); XCTAssertEqual(e.position, 0.4, accuracy: 0.001)
     }
 
     func testRejectsWhatItCannotPlay() throws {

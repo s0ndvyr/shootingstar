@@ -241,9 +241,9 @@ final class Player {
         if m.overs > 0 { clipped = true }
         if case .at(let d) = sleep {
             let left = d.timeIntervalSinceNow
-            if left <= 0 { sleep = .off; pause(); engine.engine.mainMixerNode.outputVolume = 1; return }
+            if left <= 0 { sleep = .off; pause(); engine.level = 1; return }
             // The last stretch fades instead of cutting off.
-            engine.engine.mainMixerNode.outputVolume = Float(min(1, left / 12))
+            engine.level = Float(min(1, left / 12))
         }
         if sleep != .endOfSong, loop == nil, stemGains == nil, comparison == nil, duration - clock < 15, let n = following(automatic: true), let t = library.snapshot.track(queue[n].track), t.loopStart == nil {
             engine.enqueue(AudioSource(id: t.id, url: library.url(t)))
@@ -252,7 +252,7 @@ final class Player {
 
     func clearClip() { clipped = false; engine.effect.chain.resetOvers() }
 
-    func setSleep(_ s: SleepTimer) { sleep = s; engine.engine.mainMixerNode.outputVolume = 1; if s == .endOfSong { engine.dequeue() } }
+    func setSleep(_ s: SleepTimer) { sleep = s; engine.level = 1; if s == .endOfSong { engine.dequeue() } }
 
     private func flushHeard(completed: Bool) {
         guard let t = current, heard >= 5 else { heard = 0; return }

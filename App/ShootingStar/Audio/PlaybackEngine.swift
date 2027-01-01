@@ -81,11 +81,18 @@ final class PlaybackEngine {
 
     private func build() {
         [bus, stretch, effectNode].forEach(engine.attach)
-        connect()
+        if offline != nil { connect() }
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.hardwareChanged() }
         }
     }
+
+    /// Whether the graph reaches the hardware. Asking for the output makes the system set it up, and when its audio service
+    /// does not answer in time, the system ends the app. So that waits for the first sound instead of happening at launch.
+    private(set) var isConnected = false
+
+    /// Overall level, used to fade out for the sleep timer.
+    var level: Float = 1 { didSet { if isConnected { engine.mainMixerNode.outputVolume = level } } }
 
     private var graphRate: Double {
         if let offline { return offline.sampleRate }
@@ -98,6 +105,8 @@ final class PlaybackEngine {
         engine.connect(bus, to: stretch, format: f)
         engine.connect(stretch, to: effectNode, format: f)
         engine.connect(effectNode, to: engine.mainMixerNode, format: f)
+        engine.mainMixerNode.outputVolume = level
+        isConnected = true
         applySound(); applyRate()
     }
 
@@ -119,7 +128,7 @@ final class PlaybackEngine {
         engine.stop()
         engine = AVAudioEngine(); bus = AVAudioMixerNode(); stretch = AVAudioUnitTimePitch()
         (effectNode, effect) = EffectUnit.make()
-        deck = nil; isPlaying = false; generation += 1
+        deck = nil; isPlaying = false; isConnected = false; generation += 1
         build()
         if let d { try? load(d, at: at, loop: l) }
     }
@@ -153,6 +162,7 @@ final class PlaybackEngine {
     func play() throws {
         guard deck != nil else { return }
         resting?.cancel(); resting = nil
+        if !isConnected { connect() }
         if !engine.isRunning { engine.prepare(); try engine.start() }
         if held >= duration - 0.01 { held = loop?.lowerBound ?? 0 }
         isPlaying = true
@@ -226,7 +236,7 @@ final class PlaybackEngine {
             if i == 0 { plan.forEach { d.timeline.append(source: $0.source, length: $0.length) } }
             p.prepare(withFrameCount: 8192)
         }
-        guard start(d.players) else { failed(); throw Problem("The audio system was interrupted.") }
+        guard start(d.players), engine.isRunning else { failed(); throw Problem("The audio system was interrupted.") }
     }
 
     private func add(_ s: (source: Int64, length: Int64), _ f: AVAudioFile, _ p: AVAudioPlayerNode, last: Bool) {
