@@ -1,0 +1,117 @@
+import AVFoundation
+import StarDSP
+import StarLibrary
+import XCTest
+@testable import ShootingStar
+
+@MainActor
+final class LibraryFlowTests: XCTestCase {
+    private func library(_ b: Sandbox) throws -> Library { try Library(paths: b.paths, artwork: ArtworkStore(paths: b.paths), analysis: Analysis(paths: b.paths)) }
+
+    private func wait(_ what: String, _ c: @MainActor () -> Bool) async throws {
+        for _ in 0..<400 { if c() { return }; try await Task.sleep(for: .milliseconds(25)) }
+        XCTFail("Timed out: \(what)")
+    }
+
+    func testImportsEverySupportedFormatAndExplainsTheRest() async throws {
+        let b = try Sandbox(), lib = try library(b), imp = Importer(library: lib)
+        let good = ["a.mp3", "a.flac", "raw.aac", "a.m4a", "alac.m4a", "a.caf"], bad = ["unsupported.ogg", "truncated.m4a"]
+        imp.add(try (good + bad).map(fixture)); try await wait("import") { !imp.running }
+        XCTAssertEqual(lib.snapshot.songs.count, good.count, "\(imp.items.map { "\($0.name) \($0.state)" })")
+        XCTAssertEqual(Set(imp.failures.map(\.name)), Set(bad))
+        XCTAssertEqual(Set(lib.snapshot.songs.map(\.format)), ["MP3", "FLAC", "AAC", "ALAC", "CAF"])
+        for t in lib.snapshot.songs { XCTAssertGreaterThan(t.duration, 0.1, t.format); XCTAssertEqual(try Data(contentsOf: lib.url(t)).count, Int(t.fileSize)) }
+        // Bytes are copied, never rewritten.
+        XCTAssertEqual(try Data(contentsOf: fixture("a.flac")), try Data(contentsOf: lib.url(try XCTUnwrap(lib.snapshot.songs.first { $0.format == "FLAC" }))))
+        imp.add([try fixture("a.mp3")]); try await wait("second import") { !imp.running }
+        XCTAssertEqual(imp.duplicates.count, 1); XCTAssertEqual(lib.snapshot.songs.count, good.count)
+    }
+
+    func testFoldersKeepTheirStructure() async throws {
+        let b = try Sandbox(), lib = try library(b), imp = Importer(library: lib), root = b.paths.root.appending(path: "Demos"), deep = root.appending(path: "2024/Spring")
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: try b.write([noise(9_000), noise(9_000)]), to: root.appending(path: "Artist - One.wav"))
+        try FileManager.default.copyItem(at: try b.write([noise(9_000, seed: 4), noise(9_000)]), to: deep.appending(path: "Two.wav"))
+        imp.add([root]); try await wait("import") { !imp.running }
+        let top = try XCTUnwrap(lib.snapshot.children(of: nil).first { $0.name == "Demos" })
+        XCTAssertEqual(lib.snapshot.deepCount(of: top.id), 2)
+        let two = try XCTUnwrap(lib.snapshot.songs.first { $0.title == "Two" }?.folderID)
+        XCTAssertEqual(lib.snapshot.path(to: two).map(\.name), ["Demos", "2024", "Spring"])
+        XCTAssertEqual(lib.snapshot.songs.first { $0.title == "One" }?.artist, "Artist")
+    }
+
+    func testCrashedRecordingIsRecovered() async throws {
+        let b = try Sandbox(), lib = try library(b)
+        // A take cut off mid-write has no final length in its header; CAF marks that as -1.
+        let src = b.paths.recordings.appending(path: "take.caf")
+        try await Renderer.render(RenderRequest(sources: [try b.write([noise(44_100), noise(44_100)])], output: ExportSettings(format: .caf, sampleRate: 44_100, bitDepth: 24)), to: src)
+        var d = try Data(contentsOf: src)
+        let at = try XCTUnwrap(d.range(of: Data("data".utf8))?.upperBound)
+        d.replaceSubrange(at..<at + 8, with: [UInt8](repeating: 0xff, count: 8)); d.removeLast(600)
+        try d.write(to: src)
+        try await lib.store.begin(RecordingSession(fileName: "take.caf", name: "Hum"))
+        _ = await lib.recover()
+        let t = try XCTUnwrap(lib.snapshot.songs.first { $0.title == "Hum" })
+        XCTAssertEqual(t.source, .recording); XCTAssertEqual(t.duration, 1, accuracy: 0.1)
+        let left = try await lib.store.unfinishedRecordings(); XCTAssertTrue(left.isEmpty)
+    }
+
+    private func songs(_ n: Int, _ b: Sandbox, _ lib: Library) async throws -> [Track] {
+        for i in 0..<n { _ = try await Importer.ingest(try b.write([noise(22_050, seed: UInt64(i + 11)), noise(22_050)], "Song \(i)"), folder: nil, paths: b.paths, store: lib.store, artwork: lib.artwork) }
+        await lib.refresh(); return TrackSort(.title).apply(to: lib.snapshot.songs)
+    }
+    private func player(_ lib: Library) -> Player {
+        let p = Player(library: lib, session: AudioSession(), engine: PlaybackEngine(offline: AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!))
+        lib.onChange = { [weak p] in p?.libraryChanged() }; return p
+    }
+
+    func testQueue() async throws {
+        let b = try Sandbox(), lib = try library(b), s = try await songs(5, b, lib), p = player(lib)
+        p.play(Array(s[0..<3]), at: 1); XCTAssertEqual(p.current?.id, s[1].id); XCTAssertTrue(p.isPlaying, p.problem ?? "")
+        p.playNext([s[3]]); p.append([s[4]]); XCTAssertEqual(p.queue.map(\.track), [s[0], s[1], s[3], s[2], s[4]].map(\.id))
+        p.moveUpcoming(from: [2], to: 0); XCTAssertEqual(p.upcoming.map(\.track), [s[4], s[3], s[2]].map(\.id))
+        p.setShuffle(true); XCTAssertEqual(p.current?.id, s[1].id); XCTAssertEqual(p.index, 0); XCTAssertEqual(p.queue.count, 5)
+        p.setShuffle(false); XCTAssertEqual(p.queue.map(\.track), [s[0], s[1], s[4], s[3], s[2]].map(\.id)); XCTAssertEqual(p.index, 1)
+        p.next(); XCTAssertEqual(p.current?.id, s[4].id); p.previous(); XCTAssertEqual(p.current?.id, s[1].id)
+        p.clearUpcoming(); XCTAssertFalse(p.hasNext); p.repeatMode = .all; XCTAssertTrue(p.hasNext); p.next(); XCTAssertEqual(p.current?.id, s[0].id)
+    }
+
+    func testQueueAdvancesOnItsOwnAndRestores() async throws {
+        let b = try Sandbox(), lib = try library(b), s = try await songs(3, b, lib), p = player(lib)
+        p.play(s); _ = try await p.engine.render(30_000)
+        try await wait("advance") { p.current?.id == s[1].id }
+        p.setSpeed(1.25, cents: 200); p.setLoop(0.1...0.3); p.seek(0.2); p.pause(); await p.saveNow(); await lib.refresh()
+        let q = player(lib); await q.restore()
+        XCTAssertEqual(q.current?.id, s[1].id); XCTAssertEqual(q.speed, 1.25); XCTAssertEqual(q.loop, 0.1...0.3); XCTAssertEqual(q.position, 0.2, accuracy: 0.05); XCTAssertFalse(q.isPlaying)
+    }
+
+    func testSoundForOneSongOrAll() async throws {
+        let b = try Sandbox(), lib = try library(b), s = try await songs(2, b, lib), p = player(lib)
+        p.play(s); p.sound.edit { $0.equalizer.bass = 0.3 }; p.next(); XCTAssertEqual(p.sound.profile.equalizer.bass, 0.3)
+        p.sound.setOwn(true); p.sound.edit { $0.equalizer.bass = -0.5 }
+        try await wait("saved") { lib.snapshot.track(s[1].id)?.soundProfile != nil && SoundDesk.stored(in: lib.snapshot.track(s[1].id))?.equalizer.bass == -0.5 }
+        p.previous(); XCTAssertEqual(p.sound.profile.equalizer.bass, 0.3); p.next(); XCTAssertEqual(p.sound.profile.equalizer.bass, -0.5)
+        p.sound.switchSlot(); p.sound.edit { $0.equalizer.bass = 0.9 }; p.sound.switchSlot(); XCTAssertEqual(p.sound.profile.equalizer.bass, -0.5)
+        p.sound.undo(); p.sound.redo(); p.sound.setOwn(false); XCTAssertEqual(p.sound.profile.equalizer.bass, 0.3)
+    }
+
+    func testComparisonKeepsPosition() async throws {
+        let b = try Sandbox(), lib = try library(b), s = try await songs(2, b, lib), p = player(lib)
+        p.play([s[0]]); _ = try await p.engine.render(8_000); let at = p.position
+        p.compare(s, trims: [0, -3]); XCTAssertEqual(p.position, at, accuracy: 0.03); p.listen(to: 1); XCTAssertEqual(p.current?.id, s[1].id); XCTAssertEqual(p.position, at, accuracy: 0.03)
+        _ = try await p.engine.render(2_000); p.endComparison(); XCTAssertEqual(p.current?.id, s[1].id); XCTAssertGreaterThan(p.position, at); XCTAssertNil(p.comparison)
+    }
+
+    func testDeletingTheSongThatIsPlaying() async throws {
+        let b = try Sandbox(), lib = try library(b), s = try await songs(2, b, lib), p = player(lib)
+        p.play(s); await lib.perform { try await $0.moveToTrash([s[0].id]) }
+        XCTAssertEqual(p.current?.id, s[1].id); XCTAssertFalse(p.isPlaying)
+        let gone = lib.url(s[0]); await lib.erase([s[0].id]); XCTAssertFalse(FileManager.default.fileExists(atPath: gone.path))
+    }
+
+    func testWaveformIsCached() async throws {
+        let b = try Sandbox(), a = Analysis(paths: b.paths), u = try b.write([noise(50_000), noise(50_000)])
+        let w = try await a.waveform(for: u); XCTAssertEqual(w.frames, 50_000)
+        let again = await Analysis(paths: b.paths).cached(u.lastPathComponent); XCTAssertEqual(again, w)
+    }
+}
