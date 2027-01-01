@@ -43,7 +43,7 @@ jobs:
           - { part: flows, only: "-only-testing:ShootingStarUITests/FlowTests -only-testing:ShootingStarUITests/WorldTour/testWorldPicker" }
           - { part: worlds 1, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds1" }
           - { part: worlds 2, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds2" }
-          - { part: worlds 3, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds3" }
+          - { part: worlds 3, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds3", busy: true }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -53,12 +53,17 @@ jobs:
           set -o pipefail
           # Notes how busy the machine is and what the app is doing, to tell a slow runner from a stuck app.
           mkdir -p build/diag
-          ( while true; do
-              date; uptime; ps -Aro pid,pcpu,rss,time,comm | head -9
+          ( set +e +o pipefail; while true; do
+              date; uptime; ps -Aro pid,pcpu,rss,time,comm | sed 's#/Library/Developer/CoreSimulator/.*/##' | head -9
               P=$(pgrep -f "ShootingStar.app/ShootingStar" | head -1 || true)
               if [ -n "$P" ]; then sudo sample "$P" 1 10 -mayDie -file "build/diag/sample-$(date +%H%M%S).txt" > /dev/null 2>&1 || true; fi
               sleep 12
             done > build/diag/load.txt 2>&1 ) &
+          # A simulator that has just started launches every widget at once, which buries a small machine for minutes.
+          # One group starts in the middle of that on purpose, since a busy phone must not break the app either.
+          if [ "${{ matrix.busy }}" != "true" ]; then
+            for i in $(seq 1 40); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 12 ] && break; sleep 10; done; echo "Load is $L after $((i * 10)) s"
+          fi
           xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -resultBundlePath build/ui.xcresult \
             | grep -E "error:|Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120
       - name: Explain a failure
