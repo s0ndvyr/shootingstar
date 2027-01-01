@@ -9,9 +9,12 @@ let sqlite: [Target] = [
     .systemLibrary(name: "CSQLite", providers: [.apt(["libsqlite3-dev"])])
 ]
 let sqliteDependency: [Target.Dependency] = ["CSQLite"]
+let guarded: [Target] = [], guardedNames: [String] = []
 #else
 let sqlite: [Target] = []
 let sqliteDependency: [Target.Dependency] = []
+// Objective-C around AVFAudio, so it exists on Apple systems only.
+let guarded: [Target] = [.target(name: "StarGuard", linkerSettings: [.linkedFramework("AVFAudio")])], guardedNames = ["StarGuard"]
 #endif
 
 // The render path is unusable without optimisation, even while debugging the app.
@@ -21,11 +24,11 @@ let package = Package(
     name: "StarCore",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "StarDSP", targets: ["StarDSP"]),
+        .library(name: "StarDSP", targets: ["StarDSP"] + guardedNames),
         .library(name: "StarLibrary", targets: ["StarLibrary"]),
         .library(name: "StarThemes", targets: ["StarThemes"]),
     ],
-    targets: sqlite + [
+    targets: sqlite + guarded + [
         .target(name: "StarAtomics"),
         .target(name: "StarDSP", dependencies: ["StarAtomics"], swiftSettings: realtime),
         .target(name: "StarLibrary", dependencies: sqliteDependency),

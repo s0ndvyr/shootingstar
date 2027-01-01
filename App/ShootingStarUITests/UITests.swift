@@ -77,7 +77,11 @@ final class WorldTour: AppCase {
         continueAfterFailure = true
         for w in Self.worlds.enumerated().filter({ $0.offset % 3 == part }).map(\.element) {
             launch(w, ["-playing", "1"]); let m = id("mini-player"); see(m, 60, w); Thread.sleep(forTimeInterval: 1); shot("\(w)-1-home")
-            m.tap(); see(id("player-play"), 6, w); Thread.sleep(forTimeInterval: 1.2); shot("\(w)-2-player")
+            m.tap()
+            // On an overloaded runner SpringBoard can stall for seconds and swallow a touch before the app may act on it.
+            // A second tap is what a person would do; it is reported, and a button that never works still fails.
+            if !id("player-play").waitForExistence(timeout: 8) { print("NOTE \(w): the first tap on the mini player had no effect"); if m.isHittable { m.tap() } }
+            see(id("player-play"), 15, w); Thread.sleep(forTimeInterval: 1.2); shot("\(w)-2-player")
             launch(w, ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 20, w); shot("\(w)-3-studio")
             launch(w, ["-playing", "1", "-screen", "songs"]); see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch, 20, w); shot("\(w)-4-songs")
         }

@@ -6,8 +6,9 @@
 |---|---|
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
-| App unit tests | All 32 pass |
-| Interface tests | All flows pass, including exporting a song. Opening all 24 worlds is **not reliable yet**: on the latest commits worlds 1 passes, worlds 2 timed out once, and worlds 3 failed twice at its first world (one crash, one time the app stopped responding and then went away). Both groups passed in earlier runs. The cause is not known; CI now records load, thread samples and system logs to find it |
+| App unit tests | All 33 pass |
+| Interface tests | On `5b0a009`: all flows pass, including exporting a song, and 23 of 24 worlds pass every step. In Y2K Cyber the first tap on the mini player had no effect; the log shows the touch reached the app while the simulator's SpringBoard was stalled for over 5 seconds. The test now taps again in that case and reports it |
+| Crash seen once in CI | The crash report was lost, so the cause is **probable, not proven**: the audio hardware changes sample rate just after the first song starts, which stops the engine, and starting a player at that moment ends the app. That can no longer end the app: the engine is restarted, and a refused start is retried |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 

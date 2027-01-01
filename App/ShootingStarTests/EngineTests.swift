@@ -1,5 +1,6 @@
 import AVFoundation
 import StarDSP
+import StarGuard
 import XCTest
 @testable import ShootingStar
 
@@ -105,6 +106,8 @@ final class EngineTests: XCTestCase {
         e.engine.stop(); e.seek(0.5); XCTAssertTrue(e.isPlaying); XCTAssertTrue(e.engine.isRunning)
         let y = try await e.render(20_000)[0]; XCTAssertGreaterThan(rms(y[8_000...]), 0.01, "Sound comes back")
         e.engine.stop(); e.setLoop(0.1...0.6); XCTAssertTrue(e.engine.isRunning)
+        // The engine may also stop after the check. Without the guard, this line ends the process.
+        e.engine.stop(); let stray = AVAudioPlayerNode(); e.engine.attach(stray); XCTAssertFalse(StarPlay(stray, nil))
     }
 
     func testRejectsWhatItCannotPlay() throws {

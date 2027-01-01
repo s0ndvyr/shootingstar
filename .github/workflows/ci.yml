@@ -65,7 +65,7 @@ jobs:
             for i in $(seq 1 40); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 12 ] && break; sleep 10; done; echo "Load is $L after $((i * 10)) s"
           fi
           xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -resultBundlePath build/ui.xcresult \
-            | grep -E "error:|Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120
+            | grep -E "error:|NOTE |Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120
       - name: Explain a failure
         if: failure()
         run: |

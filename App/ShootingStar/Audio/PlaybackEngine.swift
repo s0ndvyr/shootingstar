@@ -1,5 +1,6 @@
 import AVFoundation
 import StarDSP
+import StarGuard
 
 /// Something to play: one file, or several that must run in lockstep (stems, or versions being compared).
 struct AudioSource: Equatable, Sendable {
@@ -155,7 +156,12 @@ final class PlaybackEngine {
         if !engine.isRunning { engine.prepare(); try engine.start() }
         if held >= duration - 0.01 { held = loop?.lowerBound ?? 0 }
         isPlaying = true
-        schedule(from: held)
+        try schedule(from: held)
+    }
+
+    /// Schedules again after a change while playing. A failure here has no caller to report to.
+    private func reschedule() {
+        do { try schedule(from: held) } catch { let f = onFailure; Task { @MainActor in f?(error) } }
     }
 
     func pause() {
@@ -179,7 +185,7 @@ final class PlaybackEngine {
 
     func seek(_ seconds: Double) {
         held = min(max(0, seconds), duration)
-        if isPlaying { schedule(from: held) }
+        if isPlaying { reschedule() }
     }
 
     private func valid(_ r: ClosedRange<Double>) -> ClosedRange<Double>? {
@@ -193,7 +199,7 @@ final class PlaybackEngine {
         held = at
         // Starting past the end of the region would never return to it.
         if let loop, at >= loop.upperBound || at < loop.lowerBound { held = loop.lowerBound }
-        if isPlaying { schedule(from: held) }
+        if isPlaying { reschedule() }
     }
 
     // MARK: Scheduling
@@ -203,15 +209,12 @@ final class PlaybackEngine {
         return Int64((r.lowerBound * sr).rounded())..<max(Int64((r.lowerBound * sr).rounded()) + 1, min(Int64((r.upperBound * sr).rounded()), f.length))
     }
 
-    private func schedule(from seconds: Double) {
+    private func schedule(from seconds: Double) throws {
         guard let d = deck else { return }
-        // The system stops the engine when hardware changes and only then tells us. Starting a player in that gap is fatal.
+        func failed() { held = seconds; isPlaying = false; generation += 1; d.players.forEach { $0.stop() } }
+        // The system stops the engine when hardware changes and only then tells us, so it may need starting again.
         if !engine.isRunning {
-            do { engine.prepare(); try engine.start() } catch {
-                held = seconds; isPlaying = false; generation += 1
-                onFailure?(error)
-                return
-            }
+            do { engine.prepare(); try engine.start() } catch { failed(); throw error }
         }
         generation += 1
         d.players.forEach { $0.stop() }
@@ -223,7 +226,7 @@ final class PlaybackEngine {
             if i == 0 { plan.forEach { d.timeline.append(source: $0.source, length: $0.length) } }
             p.prepare(withFrameCount: 8192)
         }
-        start(d.players)
+        guard start(d.players) else { failed(); throw Problem("The audio system was interrupted.") }
     }
 
     private func add(_ s: (source: Int64, length: Int64), _ f: AVAudioFile, _ p: AVAudioPlayerNode, last: Bool) {
@@ -236,19 +239,18 @@ final class PlaybackEngine {
         }
     }
 
-    private func start(_ players: [AVAudioPlayerNode]) {
-        guard players.count > 1 else { players.first?.play(); return }
-        if offline != nil { players.forEach { $0.play() }; return }
+    private func start(_ players: [AVAudioPlayerNode]) -> Bool {
+        let now = { players.allSatisfy { StarPlay($0, nil) } }
+        guard players.count > 1, offline == nil else { return now() }
         // All nodes hang off one mixer and share its clock; a start a few buffers ahead lines them up exactly.
         for _ in 0..<4 {
-            let now = players.map(\.lastRenderTime)
-            guard now.allSatisfy({ $0?.isSampleTimeValid == true }) else { break }
-            let host = now.map { $0!.hostTime }
+            let times = players.map(\.lastRenderTime)
+            guard times.allSatisfy({ $0?.isSampleTimeValid == true }) else { break }
+            let host = times.map { $0!.hostTime }
             guard Set(host).count == 1 else { continue }
-            for (p, t) in zip(players, now) { p.play(at: AVAudioTime(sampleTime: t!.sampleTime + AVAudioFramePosition(0.06 * t!.sampleRate), atRate: t!.sampleRate)) }
-            return
+            return zip(players, times).allSatisfy { p, t in StarPlay(p, AVAudioTime(sampleTime: t!.sampleTime + AVAudioFramePosition(0.06 * t!.sampleRate), atRate: t!.sampleRate)) }
         }
-        players.forEach { $0.play() }
+        return now()
     }
 
     /// Queues another file to begin on the very next sample. Possible when both share a format.
@@ -264,7 +266,7 @@ final class PlaybackEngine {
     /// Takes back a queued successor, for when the queue changes.
     func dequeue() {
         guard let d = deck, d.next != nil else { return }
-        if isPlaying { held = position; schedule(from: held) } else { d.next = nil }
+        if isPlaying { held = position; reschedule() } else { d.next = nil }
     }
 
     private func finished(_ g: Int) {
