@@ -158,7 +158,7 @@ struct PlayerScreen: View {
             if w.player.leading { extra(.queue, "Queue", on: false) { app.sheet = .queue } }
         }.environment(\.ground, w.player.deck ? .panel : .scene)
             // Scenery stays behind a haze where small controls sit on it.
-            .background { if !w.player.deck, w.veil.a > 0 { Capsule().fill(w.veil.alpha(0.6).color).padding(.vertical, -4).blur(radius: 12).accessibilityHidden(true) } }
+            .background { if !w.player.deck, w.veil.a > 0 { Capsule().fill(RGBA(w.veil.r, w.veil.g, w.veil.b, 0.55).color).padding(.vertical, -4).blur(radius: 12).accessibilityHidden(true) } }
     }
     private func extra(_ g: Glyph, _ l: String, on: Bool, _ f: @escaping () -> Void) -> some View { BareButton(g, l, size: 18, active: on, action: f).opacity(on ? 1 : 0.8).frame(maxWidth: .infinity) }
     private func jump(_ t: StudioTab) { app.studioTab = t; app.withWorldAnimation { app.playerShown = false; app.section = .studio; app.stacks[.studio] = [] } }
