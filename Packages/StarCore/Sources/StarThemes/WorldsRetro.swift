@@ -1,0 +1,58 @@
+extension World {
+    static let retroTech = World(
+        id: .retroTech, name: "Retro Tech", tagline: "See-through plastic, big honest buttons", collection: .retro, dark: false,
+        palette: Palette(backdrop: 0x27a6b6, ink: 0x022f3b, panelInk: 0x0b2b35, panelSoft: 0x3c5b62, accent: 0xb23a05, accentInk: 0xffffff, second: 0x5b2bb0, line: c(0x0b2b35, 0.2)),
+        veil: c(0x8ce6e4, 0.3),
+        type: Typography(display: Face("Chakra Petch", weight: 600, scale: 1.08, .upper), body: Face("Chakra Petch", weight: 600, scale: 0.98), numeral: Face("VT323", .mono, weight: 400, scale: 1.3)),
+        panel: Panel(.rounded(22), Material(v(0xf6f4ea, 0xdcd8c6), edge: v(0xffffff, 0x9d9a88), 3, gloss: .edge(0.8), shadow: Shadow(c(0x04323f, 0.5), 2, y: 6)), title: .label, padding: 16),
+        button: Control(.rounded(14), Material(v(0xffd25a, 0xf0a51c), edge: v(0xfff0b8, 0xa86b06), 2.5, gloss: .top(0.35), shadow: Shadow(c(0x7a4a02), 0, y: 5)), ink: c(0x3f2602), press: .sink),
+        primary: Control(.circle, Material(v(0xff8248, 0xe0480f), edge: v(0xffc4a0, 0x8f2602), 3.5, gloss: .top(0.4), shadow: Shadow(c(0x7a2203), 0, y: 7)), ink: c(0xffffff), press: .sink),
+        tile: Control(.rounded(12), Material(.linear([Stop(0, c(0xb58bff, 0.95)), Stop(1, c(0x6a34c9, 0.95))], from: Point(0, 0), to: Point(0, 1)), edge: .hex(0xe2cfff), 2, gloss: .top(0.45), shadow: Shadow(c(0x35136e), 0, y: 3)), ink: c(0xffffff)),
+        frame: Frame(.rounded(16), border: v(0x3a3f45, 0x1a1d21), 11, gloss: .diagonal(0.22), shadow: Shadow(c(0x04323f, 0.6), 2, y: 6), ornament: .holes),
+        nav: Navigation(.docked, .row, labels: .always, bar: Panel(.rounded(20), Material(v(0xf6f4ea, 0xcfcab5), edge: v(0xffffff, 0x8f8c7a), 2.5, shadow: Shadow(c(0x04323f, 0.5), 3, y: -2)), padding: 9), item: Control(.rounded(12), Material(v(0xbfeeea, 0x6fc9c9), edge: v(0xffffff, 0x2f8087), 2, gloss: .top(0.35), shadow: Shadow(c(0x1d5f66), 0, y: 4)), ink: c(0x07343b), press: .sink), selected: Control(.rounded(12), Material(v(0xd24a12, 0xf0703a), edge: v(0x8f2602, 0xffc4a0), 2), ink: c(0xffffff), press: .sink), size: 50),
+        home: .console, card: .captioned, row: .striped,
+        player: PlayerLayout(.waveFirst, art: 0.5, leading: true, motion: .still, transport: .strip, deck: true),
+        slider: SliderStyle(track: Material(v(0x2a2e33, 0x4a5057), edge: .hex(0xffffff, 0.7), 1), 10, .rounded(5), fill: v(0xb8ff5e, 0x56b516), thumb: .rounded(7), 30, Material(v(0xffd25a, 0xe89a12), edge: v(0xfff0b8, 0x8f5a04), 2, gloss: .top(0.4), shadow: Shadow(c(0x7a4a02), 0, y: 3)), segments: 16),
+        wave: WaveStyle(.blocks, played: v(0xff8248, 0xb23a05), rest: c(0x3c5b62, 0.45), 6, gap: 2),
+        eq: EQStyle(.scope, line: .hex(0xb23a05), 4, fill: c(0xff8248, 0.25), handle: .circle, 32, Material(v(0xffd25a, 0xf0a51c), edge: .hex(0x7a4a02), 2.5, gloss: .top(0.4))),
+        visualizer: .blocks, icons: IconStyle(weight: 800, filled: true, [.home: "gamecontroller.fill", .library: "sdcard.fill", .studio: "dial.medium.fill", .record: "record.circle.fill", .worlds: "tv.fill", .playlist: "headphones", .folder: "externaldrive.fill", .album: "opticaldisc.fill", .settings: "wrench.and.screwdriver.fill"]),
+        motion: Motion(.drop, 0.32, bounce: 0.35))
+
+    static let analog = World(
+        id: .analogDreams, name: "Analog Dreams", tagline: "Be kind, rewind", collection: .retro, dark: true,
+        palette: Palette(backdrop: 0x2a1338, ink: 0xf6efff, panelInk: 0xf2eaf8, panelSoft: 0xb9a8c8, accent: 0xff6fae, accentInk: 0x2a0418, second: 0x5eeaff, line: c(0xf6efff, 0.16)),
+        veil: c(0x0c0716, 0.55),
+        type: Typography(display: Face("VT323", .mono, weight: 400, scale: 1.5, tracking: 1, .upper), body: Face("Courier New", .mono, weight: 700, scale: 0.95), numeral: Face("VT323", .mono, weight: 400, scale: 1.5, tracking: 1)),
+        panel: Panel(.rounded(5), Material(.linear([Stop(0, c(0x1c1426, 0.92)), Stop(1, c(0x0e0916, 0.95))], from: Point(0, 0), to: Point(0, 1)), edge: .hex(0xf6efff, 0.28), 1, texture: .scanlines, shadow: Shadow(c(0xff2f7f, 0.35), 0, x: -2)), title: .tape),
+        button: Control(.rounded(3), Material(v(0x3c3544, 0x221c2a), edge: v(0x776c84, 0x0c0812), 1.5, shadow: Shadow(c(0x000000, 0.8), 0, y: 4)), ink: c(0xf2eaf8), press: .sink),
+        primary: Control(.rounded(4), Material(v(0xe9e2ee, 0xa79bb2), edge: v(0xffffff, 0x4f455a), 2, shadow: Shadow(c(0x000000, 0.85), 0, y: 5)), ink: c(0x1c1426), press: .sink),
+        tile: Control(.rounded(3), Material(hz(0xff4e88, 0xff9a3c, 0x3fd0d8), edge: .hex(0xffffff, 0.6), 1), ink: c(0x14060f)),
+        frame: Frame(.rounded(4), border: v(0x2a242f, 0x141017), 14, shadow: Shadow(c(0x000000, 0.8), 10, y: 6), ornament: .tape),
+        nav: Navigation(.docked, .row, labels: .only, bar: Panel(.rect, Material(v(0x2b2532, 0x15111a), edge: .hex(0x6d627a), 1.5, texture: .brushed), padding: 8), item: Control(.rounded(3), Material(v(0x4a4254, 0x2c2534), edge: v(0x8b8098, 0x120d18), 1.5, shadow: Shadow(c(0x000000, 0.9), 0, y: 4)), ink: c(0xe3d9ea), press: .sink), selected: Control(.rounded(3), Material(v(0x1d1723, 0x2b2432), edge: .hex(0xff6fae), 1.5, shadow: Shadow(c(0xff4e88, 0.6), 8)), ink: c(0xff8fc0), press: .sink), size: 40),
+        home: .ledger, card: .spine, row: .ruled,
+        player: PlayerLayout(.titleFirst, art: 0.82, motion: .spin, transport: .strip),
+        slider: SliderStyle(track: Material(.hex(0x0a0610), edge: .hex(0x6d627a), 1), 14, .rounded(2), fill: hz(0x5eeaff, 0xff6fae), thumb: .rounded(2), 24, Material(v(0xe9e2ee, 0x8d8199), edge: .hex(0x120d18), 1.5), segments: 24),
+        wave: WaveStyle(.glitch, played: .hex(0xff8fc0), rest: c(0xcbbcd8, 0.4), 3, gap: 2),
+        eq: EQStyle(.scope, line: .hex(0x5eeaff), 2.5, fill: c(0xff4e88, 0.18), handle: .rect, 20, Material(.hex(0xf6efff), edge: .hex(0xff4e88), 2), glow: true),
+        visualizer: .scope, icons: IconStyle(weight: 700, filled: true, [.home: "tv.fill", .library: "recordingtape", .studio: "slider.vertical.3", .record: "record.circle", .worlds: "antenna.radiowaves.left.and.right", .playlist: "film.fill", .folder: "archivebox.fill"]),
+        motion: Motion(.glitch, 0.35, bounce: 0))
+
+    static let macintosh = World(
+        id: .macintosh, name: "Macintosh Classic", tagline: "One bit per pixel, all of them charming", collection: .retro, dark: false,
+        palette: Palette(backdrop: 0xb0b0b0, ink: 0x000000, panelInk: 0x000000, panelSoft: 0x3a3a3a, accent: 0x000000, accentInk: 0xffffff, second: 0x000000, line: c(0x000000)),
+        veil: c(0xffffff, 0),
+        type: Typography(display: Face("Pixelify Sans", .mono, weight: 700, scale: 1.02), body: Face("Pixelify Sans", .mono, weight: 500, scale: 1.02), numeral: Face("Pixelify Sans", .mono, weight: 500)),
+        panel: Panel(.rect, Material(.hex(0xffffff), edge: .hex(0x000000), 1.5, shadow: Shadow(c(0x000000), 0, x: 2.5, y: 2.5)), title: .system, padding: 10),
+        button: Control(.notched(2), Material(.hex(0xffffff), edge: .hex(0x000000), 1.5), ink: c(0x000000), press: .invert),
+        primary: Control(.notched(3), Material(.hex(0xffffff), edge: .hex(0x000000), 3.5), ink: c(0x000000), press: .invert),
+        tile: Control(.rect, Material(.hex(0xffffff), edge: .hex(0x000000), 1.5), ink: c(0x000000)),
+        frame: Frame(.rect, border: .hex(0x000000), 1.5, shadow: Shadow(c(0x000000), 0, x: 2, y: 2)),
+        nav: Navigation(.top, .row, labels: .only, bar: Panel(.rect, Material(.hex(0xffffff), edge: .hex(0x000000), 1.5), padding: 0), selected: Control(.rect, Material(.hex(0x000000)), ink: c(0xffffff), press: .invert), special: .menuBar, size: 30),
+        home: .ledger, card: .captioned, row: .ruled,
+        player: PlayerLayout(.titleFirst, art: 0.5, motion: .still, deck: true),
+        slider: SliderStyle(track: Material(.hex(0xffffff), edge: .hex(0x000000), 1.5, texture: .dither), 14, .rect, fill: .hex(0x000000, 0.85), thumb: .rect, 18, Material(.hex(0xffffff), edge: .hex(0x000000), 1.5)),
+        wave: WaveStyle(.blocks, played: .hex(0x000000), rest: c(0x000000, 0.34), 4, gap: 2),
+        eq: EQStyle(.dots, line: .hex(0x000000), 2, fill: c(0x000000, 0.12), handle: .rect, 16, Material(.hex(0xffffff), edge: .hex(0x000000), 2)),
+        visualizer: .blocks, icons: IconStyle(.pixel, weight: 700, [.home: "menubar.rectangle", .library: "externaldrive", .worlds: "display", .folder: "folder"]),
+        motion: Motion(.unfold, 0.22, bounce: 0))
+}
