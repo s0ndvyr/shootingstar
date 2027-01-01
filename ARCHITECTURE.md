@@ -32,6 +32,8 @@ player(s) ─▶ bus mixer ─▶ time/pitch ─▶ EffectUnit (DSPChain) ─▶
 - Loops are scheduled as repeated segments, sample-exact, and topped up by `tick()`.
 - Time/pitch is bypassed when neutral: untouched audio stays bit-transparent up to float precision.
 - Mono files would come out of a mixer 3 dB low. The engine and the renderer both correct it.
+- The audio hardware is connected on the first play, never at launch. A stalled system audio service would otherwise end the app before it opens.
+- `StarGuard` is a small Objective-C target that starts a player node and turns the exception AVFoundation raises on a stopped engine into a result Swift can handle.
 - Interruptions, lost outputs (headphones pulled) and audio-service resets come from `AudioSession` as events. `Player` decides what each means.
 
 ### The sound chain
