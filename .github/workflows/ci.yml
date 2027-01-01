@@ -10,15 +10,8 @@ permissions:
 env:
   SIM: platform=iOS Simulator,name=iPhone 17
 jobs:
-  core:
-    name: StarCore tests
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-      - run: cd Packages/StarCore && swift test 2>&1 | grep -vE "^\[|passed \(|started at|Compiling" | tail -40; exit ${PIPESTATUS[0]}
-
   app:
-    name: App tests
+    name: Unit tests
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +23,11 @@ jobs:
           xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -150; exit 1; }
           grep -E "warning:" build.log | grep "$PWD" | sort -u | sed "s#$PWD/##" | head -40 || true
+      - name: StarCore tests
+        run: |
+          cd Packages/StarCore && swift test 2>&1 | grep -vE "^\[|passed \(|started at|Compiling" | tail -40; exit ${PIPESTATUS[0]}
       - name: Unit tests
+        if: always()
         run: |
           set -o pipefail
           xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" -only-testing:ShootingStarTests CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd \
@@ -54,8 +51,23 @@ jobs:
       - name: Interface tests
         run: |
           set -o pipefail
+          # Notes how busy the machine is and what the app is doing, to tell a slow runner from a stuck app.
+          mkdir -p build/diag
+          ( while true; do
+              date; uptime; ps -Aro pid,pcpu,rss,time,comm | head -9
+              P=$(pgrep -f "ShootingStar.app/ShootingStar" | head -1 || true)
+              if [ -n "$P" ]; then sudo sample "$P" 1 10 -mayDie -file "build/diag/sample-$(date +%H%M%S).txt" > /dev/null 2>&1 || true; fi
+              sleep 12
+            done > build/diag/load.txt 2>&1 ) &
           xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -resultBundlePath build/ui.xcresult \
             | grep -E "error:|Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120
+      - name: Explain a failure
+        if: failure()
+        run: |
+          xcrun simctl spawn "iPhone 17" log show --last 15m --style compact --predicate 'process == "ShootingStar" OR (process IN {"SpringBoard", "runningboardd", "launchd_sim", "ReportCrash"} AND eventMessage CONTAINS "shootingstar")' > build/diag/system.txt 2>&1 || true
+          cp -R ~/Library/Logs/DiagnosticReports build/diag/reports 2>/dev/null || true; ls -R build/diag/reports 2>/dev/null | head -30 || true
+          echo "== How the app ended"; grep -iE "terminat|exited|crash|watchdog|jetsam|0x8badf00d|fault|kill" build/diag/system.txt | cut -c1-300 | tail -60 || true
+          echo "== Load"; grep -E "load average|ShootingStar" build/diag/load.txt | tail -60 || true
       - name: Collect pictures
         if: always()
         run: |
@@ -84,10 +96,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screens-${{ strategy.job-index }}", path: build/shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "diagnostics-${{ strategy.job-index }}", path: build/diag, if-no-files-found: ignore }
 
   ipa:
     name: Unsigned IPA
-    needs: [core, app]
+    needs: app
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4

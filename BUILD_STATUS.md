@@ -7,7 +7,7 @@
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
 | App unit tests | All 32 pass |
-| Interface tests | All flows pass, including exporting a song. Worlds 1 and 2 pass. **Worlds 3: the app crashed once** while opening its first world; the same test passed in an earlier run. Cause not confirmed. One way to crash at that point (seeking while the system has stopped the audio engine) is fixed, and CI now keeps crash reports |
+| Interface tests | All flows pass, including exporting a song. Opening all 24 worlds is **not reliable yet**: on the latest commits worlds 1 passes, worlds 2 timed out once, and worlds 3 failed twice at its first world (one crash, one time the app stopped responding and then went away). Both groups passed in earlier runs. The cause is not known; CI now records load, thread samples and system logs to find it |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 
