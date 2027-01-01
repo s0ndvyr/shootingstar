@@ -65,10 +65,11 @@ jobs:
             for i in $(seq 1 40); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 12 ] && break; sleep 10; done; echo "Load is $L after $((i * 10)) s"
           fi
           xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -resultBundlePath build/ui.xcresult \
-            | grep -E "error:|NOTE |Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120
-      - name: Explain a failure
-        if: failure()
+            | grep -E "error:|NOTE |Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120 | tee build/diag/result.txt
+      - name: Explain failures and lost taps
+        if: always()
         run: |
+          if [ "${{ job.status }}" = "success" ] && ! grep -q "NOTE " build/diag/result.txt; then exit 0; fi
           xcrun simctl spawn "iPhone 17" log show --last 15m --style compact --predicate 'process == "ShootingStar" OR (process IN {"SpringBoard", "runningboardd", "launchd_sim", "ReportCrash"} AND eventMessage CONTAINS "shootingstar")' > build/diag/system.txt 2>&1 || true
           cp -R ~/Library/Logs/DiagnosticReports build/diag/reports 2>/dev/null || true; ls -R build/diag/reports 2>/dev/null | head -30 || true
           echo "== How the app ended"; grep -iE "terminat|exited|crash|watchdog|jetsam|0x8badf00d|fault|kill" build/diag/system.txt | cut -c1-300 | tail -60 || true

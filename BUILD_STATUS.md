@@ -5,10 +5,10 @@
 | Check | State |
 |---|---|
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
-| Unsigned IPA, Release, arm64 | Built and validated |
-| App unit tests | 32 of 33 passed on `e2df38a`; the other was a wrong expectation in a new test, now corrected and waiting for a run |
-| Interface tests | On `5b0a009`: all flows pass, including exporting a song, and 23 of 24 worlds pass every step. In Y2K Cyber the first tap on the mini player had no effect; the log shows the touch reached the app while the simulator's SpringBoard was stalled for over 5 seconds. The test now taps again in that case and reports it |
-| Crash at launch, seen twice in CI | **Cause found in a crash report.** The app set up the audio hardware while launching; on an overloaded simulator the system's audio service did not answer, and the system ended the app. The hardware is now set up when something first plays. Not yet confirmed by repeated runs |
+| Unsigned IPA, Release, arm64 | Built and validated on `3ff0d79` |
+| App unit tests | All 34 pass on `3ff0d79` |
+| Interface tests | All pass on `3ff0d79`: every flow, including exporting a song, and all 24 worlds. Now and then a first tap on the mini player has no effect and a second one works (Y2K Cyber, Frutiger Aero, Solarpunk so far). In the one case with a log, the simulator's SpringBoard was stalled; CI now keeps the log every time so the others can be checked |
+| Crash at launch, seen twice in CI | **Cause found in a crash report.** The app set up the audio hardware while launching; on an overloaded simulator the system's audio service did not answer, and the system ended the app. The hardware is now set up when something first plays. One clean run so far; being repeated |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 
