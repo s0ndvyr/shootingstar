@@ -68,6 +68,17 @@ jobs:
                   n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"]).rsplit(".", 1)[0]
                   if a["exportedFileName"].endswith((".png", ".jpg", ".heic")):
                       subprocess.run(["sips", "-Z", "1100", "-s", "format", "jpeg", "-s", "formatOptions", "82", "build/raw/" + a["exportedFileName"], "--out", f"build/shots/{n}.jpg"], capture_output=True)
+                  elif a["exportedFileName"].endswith(".ips"):
+                      # A crash report: one header line, then JSON. Print what matters and keep the file.
+                      raw = open("build/raw/" + a["exportedFileName"]).read()
+                      open("build/shots/" + a["exportedFileName"], "w").write(raw)
+                      d = json.loads(raw.split("\n", 1)[1]); im = d["usedImages"]
+                      print("CRASH", d.get("exception"), d.get("termination"), d.get("asi"), "launched", d.get("procLaunch"), "crashed", d.get("captureTime"))
+                      def show(fs):
+                          for f in fs[:45]: print("CRASH   ", im[f["imageIndex"]].get("name"), f.get("symbol", hex(f["imageOffset"])), f.get("sourceFile", ""), f.get("sourceLine", ""))
+                      if d.get("lastExceptionBacktrace"): print("CRASH exception thrown at"); show(d["lastExceptionBacktrace"])
+                      for i, t in enumerate(d["threads"]):
+                          if t.get("triggered") or i == 0: print("CRASH thread", i, t.get("queue")); show(t["frames"])
           P
           ls build/shots | wc -l
       - uses: actions/upload-artifact@v4
@@ -76,6 +87,7 @@ jobs:
 
   ipa:
     name: Unsigned IPA
+    needs: [core, app]
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4

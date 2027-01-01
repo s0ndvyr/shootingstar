@@ -7,7 +7,7 @@
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
 | App unit tests | All 32 pass |
-| Interface tests | Everything passes except one step: after tapping Export, the finished file did not appear in the test. The cause is not known yet. Rendering itself is covered by passing unit tests |
+| Interface tests | All flows pass, including exporting a song. Worlds 1 and 2 pass. **Worlds 3: the app crashed once** while opening its first world; the same test passed in an earlier run. Cause not confirmed. One way to crash at that point (seeking while the system has stopped the audio engine) is fixed, and CI now keeps crash reports |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 

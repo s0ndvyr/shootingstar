@@ -60,7 +60,8 @@ final class Player {
         sound.player = self
         e.onEnd = { [weak self] in self?.ended() }
         e.onAdvance = { [weak self] _ in self?.advanced() }
-        e.onFailure = { [weak self] err in self?.stopped(); self?.problem = err.localizedDescription }
+        // Goes through the same patient retries as pressing play.
+        e.onFailure = { [weak self] _ in self?.stopped(); self?.start() }
         session.onEvent = { [weak self] in self?.handle($0) }
         nowPlaying = NowPlaying(player: self, artwork: library.artwork)
     }

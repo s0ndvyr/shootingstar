@@ -40,10 +40,13 @@ struct RootView: View {
                     .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Content ends where the mini player and navigation begin, so nothing shows through them.
+            // Content ends below the status bar and where the mini player and navigation begin, so nothing shows through them.
             .mask {
-                VStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 14) }
-                    .ignoresSafeArea(edges: w.nav.place == .top ? .horizontal : [.top, .horizontal])
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 8)
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 14)
+                }.ignoresSafeArea(edges: .horizontal)
             }
         switch w.nav.place {
         case .top: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .top, spacing: 0) { NavBar().zIndex(5) }

@@ -205,6 +205,14 @@ final class PlaybackEngine {
 
     private func schedule(from seconds: Double) {
         guard let d = deck else { return }
+        // The system stops the engine when hardware changes and only then tells us. Starting a player in that gap is fatal.
+        if !engine.isRunning {
+            do { engine.prepare(); try engine.start() } catch {
+                held = seconds; isPlaying = false; generation += 1
+                onFailure?(error)
+                return
+            }
+        }
         generation += 1
         d.players.forEach { $0.stop() }
         d.timeline = .init(); d.base = 0; d.next = nil

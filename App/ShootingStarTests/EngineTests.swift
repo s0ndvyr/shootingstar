@@ -98,6 +98,15 @@ final class EngineTests: XCTestCase {
         XCTAssertGreaterThan(tone(z[30_000..<60_000], 880, rate: rate), 0.15)
     }
 
+    /// A route change stops the engine before the app hears of it. Anything done in that gap must restart it, not crash.
+    func testSeekingSurvivesAStoppedEngine() async throws {
+        let box = try Sandbox(), x = noise(88_200), e = engine()
+        try e.load(AudioSource(id: UUID(), url: try box.write([x, x]))); try e.play(); _ = try await e.render(8_000)
+        e.engine.stop(); e.seek(0.5); XCTAssertTrue(e.isPlaying); XCTAssertTrue(e.engine.isRunning)
+        let y = try await e.render(20_000)[0]; XCTAssertGreaterThan(rms(y[8_000...]), 0.01, "Sound comes back")
+        e.engine.stop(); e.setLoop(0.1...0.6); XCTAssertTrue(e.engine.isRunning)
+    }
+
     func testRejectsWhatItCannotPlay() throws {
         for f in ["unsupported.ogg", "truncated.m4a"] { XCTAssertThrowsError(try engine().load(AudioSource(id: UUID(), url: try fixture(f))), f) }
         XCTAssertThrowsError(try engine().load(AudioSource(id: UUID(), url: URL(filePath: "/nowhere.wav"))))
