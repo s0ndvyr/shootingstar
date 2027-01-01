@@ -1,0 +1,83 @@
+import XCTest
+
+/// Drives the real app over a synthesised library (`-demo`, debug builds only).
+class AppCase: XCTestCase {
+    let app = XCUIApplication()
+    private static var seeded = false
+
+    override func setUp() { continueAfterFailure = false }
+
+    @discardableResult
+    func launch(_ world: String = "spatialGlass", _ extra: [String] = [], fresh: Bool = false) -> XCUIApplication {
+        // The first launch builds the demo songs; later ones reuse them.
+        app.launchArguments = ["-demo", "-world", world] + (Self.seeded && !fresh ? ["-keep"] : []) + extra
+        app.launch(); Self.seeded = !fresh
+        return app
+    }
+    func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
+    func see(_ e: XCUIElement, _ t: Double = 15, _ why: String = "", line: UInt = #line) { XCTAssertTrue(e.waitForExistence(timeout: t), "\(why) \(e)", line: line) }
+    func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+}
+
+final class FlowTests: AppCase {
+    func testEveryDestinationOpens() {
+        launch(); see(id("nav-library"), 60)
+        for (n, title) in [("library", "Library"), ("studio", "Studio"), ("record", "Record"), ("worlds", "Worlds")] { id("nav-\(n)").tap(); see(app.staticTexts[title].firstMatch, 5, n) }
+    }
+
+    func testBrowsePlayAndControl() {
+        launch(); see(id("nav-library"), 60); id("nav-library").tap(); see(id("tile-Songs")); id("tile-Songs").tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus, Mira Vale'")).firstMatch; see(row); row.tap()
+        see(id("mini-player"), 5); XCTAssertTrue(id("mini-player").label.contains("Night Bus")); id("mini-player").tap()
+        let play = id("player-play"); see(play, 5); XCTAssertEqual(play.label, "Pause"); play.tap(); expect(play, "Play")
+        app.buttons["Next"].firstMatch.tap(); see(app.staticTexts["Paper Moons"].firstMatch, 5)
+        app.buttons["Favorite"].firstMatch.tap(); see(app.buttons["Remove favorite"].firstMatch, 5)
+        id("player-close").tap(); see(id("mini-player"), 5)
+    }
+    private func expect(_ e: XCUIElement, _ label: String) { let x = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: e); wait(for: [x], timeout: 5) }
+
+    func testCreatePlaylistAndAddSongs() {
+        launch(fresh: true); see(id("nav-library"), 60); id("nav-library").tap(); see(id("tile-Playlists")); id("tile-Playlists").tap()
+        see(id("new-container")); id("new-container").tap(); let f = id("name-field"); see(f); f.tap(); f.typeText("Morning"); id("sheet-done").tap()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning'")).firstMatch; see(card, 5); card.tap()
+        app.buttons["Choose Songs"].firstMatch.tap()
+        let song = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ferris'")).firstMatch; see(song, 5); song.tap(); id("sheet-done").tap()
+        see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ferris'")).firstMatch, 5)
+    }
+
+    func testSearch() {
+        launch(); see(id("nav-library"), 60); id("nav-library").tap(); app.buttons["Search"].firstMatch.tap(); let f = id("search-field"); see(f); f.tap(); f.typeText("tidal")
+        see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tidal'")).firstMatch, 5); XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch.exists)
+    }
+
+    func testChangingWorldKeepsPlaying() {
+        launch("spatialGlass", ["-playing", "1", "-screen", "worlds"]); let w = id("world-bliss"); see(w, 60); w.tap()
+        see(id("nav-start"), 8, "The new world brings its own navigation"); XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
+    }
+
+    func testEmptyLibraryOffersAWayIn() { launch("aurora", ["-empty", "1"], fresh: true); see(app.buttons["Import Music"].firstMatch, 30); shot("empty"); app.buttons["Import Music"].firstMatch.tap(); see(app.navigationBars.firstMatch, 10, "The file browser opens") }
+
+    func testStudioTabs() {
+        launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(app.sliders["Bass"].firstMatch, 60)
+        for t in ["Effects", "Adjust", "Stems", "Edit", "Export"] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); XCTAssertEqual(app.state, .runningForeground) ; shot("studio-\(t)") }
+    }
+}
+
+/// Pictures of every world for people to look at, and a check that each one can be used at all.
+final class WorldTour: AppCase {
+    private static let worlds = ["frutigerAero", "bliss", "y2kCyber", "spatialGlass", "dreamcore", "aurora", "deepSpace", "kawaii", "abyss", "solarpunk", "aquatica", "goldenAutumn", "frostbite", "wildwood",
+                                 "aeroGlass", "retroTech", "analogDreams", "macintosh", "celestia", "enchanted", "cottagecore", "surrealism", "rococo", "liminal"]
+    func tour(_ part: Int) {
+        continueAfterFailure = true
+        for w in Self.worlds.enumerated().filter({ $0.offset % 3 == part }).map(\.element) {
+            launch(w, ["-playing", "1"]); let m = id("mini-player"); see(m, 60, w); Thread.sleep(forTimeInterval: 1); shot("\(w)-1-home")
+            m.tap(); see(id("player-play"), 6, w); Thread.sleep(forTimeInterval: 1.2); shot("\(w)-2-player")
+            launch(w, ["-playing", "1", "-screen", "studio"]); see(app.sliders["Bass"].firstMatch, 20, w); shot("\(w)-3-studio")
+            launch(w, ["-playing", "1", "-screen", "songs"]); see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch, 20, w); shot("\(w)-4-songs")
+        }
+    }
+    func testWorlds1() { tour(0) }
+    func testWorlds2() { tour(1) }
+    func testWorlds3() { tour(2) }
+    func testWorldPicker() { launch("dreamcore", ["-screen", "worlds"]); see(id("world-frutigerAero"), 60); Thread.sleep(forTimeInterval: 1); shot("picker") }
+}

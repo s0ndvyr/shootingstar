@@ -114,7 +114,7 @@ struct WaveScrubber: View {
         .accessibilityElement().accessibilityLabel("Position").accessibilityValue("\(Format.spoken(position())) of \(Format.spoken(duration))")
         .accessibilityAdjustableAction { onSeek((position() + ($0 == .increment ? 10 : -10)).clamped(to: 0...max(duration, 0))) }
     }
-    private func rebuild() { guard width > 0 else { return }; let n = WaveDrawing(style: w.wave).count(width); cols = wave?.columns(n) ?? (0..<n).map { _ in .init(low: 0, high: 0, rms: 0) } }
+    private func rebuild() { guard width > 0 else { return }; let n = WaveDrawing(style: w.wave).count(width); cols = wave?.columns(n) ?? Array(repeating: .silent, count: n) }
 }
 
 /// A still picture of a waveform, for lists, stems and comparisons.

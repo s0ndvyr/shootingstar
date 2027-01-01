@@ -7,20 +7,82 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  SIM: platform=iOS Simulator,name=iPhone 17
 jobs:
-  app:
+  core:
+    name: StarCore tests
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Build for testing
-        run: |
+      - run: cd Packages/StarCore && swift test 2>&1 | grep -vE "^\[|passed \(|started at|Compiling" | tail -40; exit ${PIPESTATUS[0]}
+
+  app:
+    name: App tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: &build |
           set -o pipefail
-          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme ShootingStar \
-            -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd \
-            | grep -E "error:|warning:|BUILD|\*\*" | sort -u | sed "s#$PWD/##" | head -120
+          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -150; exit 1; }
+          grep -E "warning:" build.log | grep "$PWD" | sort -u | sed "s#$PWD/##" | head -40 || true
       - name: Unit tests
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar \
-            -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:ShootingStarTests CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd \
-            | grep -E "error:|Test Case.*(passed|failed)|Executed|\*\*|stem|crash|Exception|Terminating" | sed "s#$PWD/##" | head -150
+          xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" -only-testing:ShootingStarTests CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd \
+            | grep -E "error:|Test Case.*(passed|failed)|Executed|\*\*|^stem|Terminating" | sed "s#$PWD/##" | head -200
+
+  ui:
+    name: Interface tests (${{ matrix.part }})
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: flows, only: "-only-testing:ShootingStarUITests/FlowTests -only-testing:ShootingStarUITests/WorldTour/testWorldPicker" }
+          - { part: worlds 1, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds1" }
+          - { part: worlds 2, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds2" }
+          - { part: worlds 3, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds3" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: *build
+      - name: Interface tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -resultBundlePath build/ui.xcresult \
+            | grep -E "error:|Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120
+      - name: Collect pictures
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/raw || exit 0
+          mkdir -p build/shots
+          python3 - <<'P'
+          import json, re, subprocess
+          for t in json.load(open("build/raw/manifest.json")):
+              for a in t["attachments"]:
+                  n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"]).rsplit(".", 1)[0]
+                  if a["exportedFileName"].endswith((".png", ".jpg", ".heic")):
+                      subprocess.run(["sips", "-Z", "1100", "-s", "format", "jpeg", "-s", "formatOptions", "82", "build/raw/" + a["exportedFileName"], "--out", f"build/shots/{n}.jpg"], capture_output=True)
+          P
+          ls build/shots | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "screens-${{ strategy.job-index }}", path: build/shots, if-no-files-found: ignore }
+
+  ipa:
+    name: Unsigned IPA
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for device
+        run: |
+          xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; tail -5 build.log; exit 1; }
+      - name: Package and validate
+        run: bash Tools/ci/package_ipa.sh build/dd/Build/Products/Release-iphoneos/ShootingStar.app build/ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: ShootingStar-unsigned-ipa, path: build/ipa, if-no-files-found: error }

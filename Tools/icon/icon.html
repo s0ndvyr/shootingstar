@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}svg{display:block}</style>
+<!-- App icon: a shooting star whose tail is a waveform. Render at 1024 x 1024. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#0b1038"/><stop offset=".55" stop-color="#2b2a78"/><stop offset=".85" stop-color="#7a4fa8"/><stop offset="1" stop-color="#e58a9c"/></linearGradient>
+<linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="700" y2="0"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".25"/><stop offset=".6" stop-color="#cfe9ff"/><stop offset="1" stop-color="#fff6d8"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".85"/><stop offset=".4" stop-color="#ffd58a" stop-opacity=".3"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+<linearGradient id="star" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fffdf2"/><stop offset="1" stop-color="#ffd27a"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<g id="dots" fill="#fff"></g>
+<g transform="rotate(-32 512 512)">
+<g id="bars" fill="url(#tail)"></g>
+<circle cx="745" cy="512" r="290" fill="url(#glow)"/>
+<path id="s" fill="url(#star)" stroke="#ffe9b0" stroke-width="22" stroke-linejoin="round"/>
+</g></svg>
+<script>
+const h=[26,48,34,86,58,122,80,176,112,226,150,250],b=document.getElementById('bars');let x=105
+h.forEach(v=>{const r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('x',x);r.setAttribute('y',512-v/2);r.setAttribute('width',26);r.setAttribute('height',v);r.setAttribute('rx',13);b.append(r);x+=42})
+let p='';for(let i=0;i<10;i++){const a=i*Math.PI/5+.3,r=i%2?82:172;p+=(i?'L':'M')+(745+Math.cos(a)*r)+' '+(512+Math.sin(a)*r)}
+document.getElementById('s').setAttribute('d',p+'Z')
+;[[150,170,5],[300,110,3],[470,220,4],[200,330,3],[820,770,4],[650,880,3],[900,600,3],[120,600,4],[560,90,3],[330,260,2.5],[880,900,4]].forEach(([x,y,r])=>{const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',r);c.setAttribute('opacity',.75);document.getElementById('dots').append(c)})
+</script>

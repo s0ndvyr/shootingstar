@@ -13,6 +13,7 @@ public struct Waveform: Equatable, Sendable {
     public var duration: Double { sampleRate > 0 ? Double(frames) / sampleRate : 0 }
 
     public struct Column: Equatable, Sendable {
+        public static let silent = Column(low: 0, high: 0, rms: 0)
         public var low: Float, high: Float, rms: Float
         public var magnitude: Float { max(-low, high) }
     }
