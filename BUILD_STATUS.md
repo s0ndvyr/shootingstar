@@ -7,7 +7,7 @@
 | StarCore tests (audio, library, themes) | Pass on macOS and Linux |
 | Unsigned IPA, Release, arm64 | Built and validated |
 | App unit tests | All 32 pass |
-| Interface tests | The studio test found a real fault: going from Edit to Export kept showing the editor. Fixed, and the test now also runs a whole export; not yet confirmed by a run. Everything else passes, including all 24 worlds on four screens each |
+| Interface tests | Everything passes except one step: after tapping Export, the finished file did not appear in the test. The cause is not known yet. Rendering itself is covered by passing unit tests |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 

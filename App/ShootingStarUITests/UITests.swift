@@ -60,8 +60,12 @@ final class FlowTests: AppCase {
     func testStudioTabs() {
         launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60)
         for (t, shows) in [("Effects", "Compressor"), ("Adjust", "Loop"), ("Stems", "Separate this song"), ("Edit", "Trim and cut"), ("Export", "Format")] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); see(id(shows), 8, t); Thread.sleep(forTimeInterval: 0.8); shot("studio-\(t)") }
-        let go = id("export-start"); for _ in 0..<5 where !go.exists || !go.isHittable { app.swipeUp() }
-        go.tap(); see(id("Ready"), 60, "The song is rendered to a file"); shot("studio-Exported")
+        // The mini player covers the foot of the page, so the button has to be clear of it before it can be tapped.
+        let go = id("export-start"), bar = id("mini-player").frame.minY
+        for _ in 0..<8 where !go.exists || go.frame.maxY > bar - 12 { app.swipeUp(velocity: .slow) }
+        shot("studio-Export-end"); XCTAssertLessThan(go.frame.maxY, bar, "The export button can be reached")
+        go.tap(); let ready = id("Ready").waitForExistence(timeout: 60)
+        XCTAssertTrue(ready, "The song is rendered to a file. On screen: \(app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label))"); shot("studio-Exported")
     }
 }
 
