@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sw_vers; xcodebuild -version; ls /Applications | grep Xcode
+          xcrun simctl list devices available | grep iPhone | head -20
+      - run: |
+          xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -quiet
+          find build/dd/Build/Products -maxdepth 2
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: App/Config }

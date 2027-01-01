@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.ipa
+Tools/stems/work/
+App/Models/*.mlpackage
+App/Models/*.mlmodelc
+.swiftpm/
+__pycache__/
