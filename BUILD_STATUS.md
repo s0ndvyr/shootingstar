@@ -1,14 +1,14 @@
 # Build status
 
-**In progress.** The app compiles and CI packages an unsigned IPA. Testing is not finished.
+**Built and tested on the simulator. Not yet tested on a real iPhone.** What remains is the device table below.
 
 | Check | State |
 |---|---|
-| StarCore tests (audio, library, themes) | Pass on macOS and Linux |
-| Unsigned IPA, Release, arm64 | Built and validated on `3ff0d79` |
-| App unit tests | All 34 pass on `3ff0d79` |
-| Interface tests | All pass on `3ff0d79`: every flow, including exporting a song, and all 24 worlds. Now and then a first tap on the mini player has no effect and a second one works (Y2K Cyber, Frutiger Aero, Solarpunk so far). In the one case with a log, the simulator's SpringBoard was stalled; CI now keeps the log every time so the others can be checked |
-| Crash at launch, seen twice in CI | **Cause found in a crash report.** The app set up the audio hardware while launching; on an overloaded simulator the system's audio service did not answer, and the system ended the app. The hardware is now set up when something first plays. One clean run so far; being repeated |
+| StarCore tests (audio, library, themes) | Pass on macOS at `eea36c2` (62 of 63; the other only writes preview pictures and is skipped). Also pass on Linux |
+| Unsigned IPA, Release, arm64 | Built and validated at `eea36c2`, SHA-256 `d9424c676b9476fc2f7e4923c35304c47d470a3fada67bad5a45286b1904dfc7` ([CI run](https://github.com/s0ndvyr/shootingstar/actions/runs/53203329509), kept until 1 April 2027) |
+| App unit tests | All 34 pass at `eea36c2` |
+| Interface tests | All pass at `eea36c2`: every flow, including exporting a song, and all 24 worlds |
+| Crash at launch, seen in earlier CI runs | **Fixed in `3ff0d79`.** The app set up the audio hardware while launching; on an overloaded simulator the system's audio service did not answer, and the system ended the app. The hardware is now set up when something first plays. The group that crashed has passed five times in a row since |
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 
@@ -34,6 +34,8 @@ Nothing below has been tested. A simulator cannot answer these.
 
 ## Known limits
 
+- **Ignored first tap, unexplained.** In some earlier simulator runs the first tap on the mini player did nothing and a second one worked (Y2K Cyber, Frutiger Aero, Solarpunk). In the one case with a system log, the simulator's SpringBoard was stalled; the others have no log. It did not happen in the last run or its three repeats. CI saves the log if it returns. Watch for it on a device.
+- **First play on a stalled system.** If the audio service stops answering just as the first song starts, the system could still end the app. The app checks the service first and shows a message when that check fails. Not seen in testing.
 - **Signing.** The IPA is unsigned and will not install until you sign it.
 - **Share Extension.** Not included; it needs an App Group and a signing team. "Open in" and AirDrop work without one.
 - **Stems above 11 kHz** follow the top of the model's range, so cymbals and breath may bleed between parts.
