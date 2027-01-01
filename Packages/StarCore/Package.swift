@@ -15,7 +15,7 @@ let sqliteDependency: [Target.Dependency] = []
 #endif
 
 // The render path is unusable without optimisation, even while debugging the app.
-let realtime: [SwiftSetting] = [.unsafeFlags(["-O"])]
+let realtime: [SwiftSetting] = [.unsafeFlags(["-O", "-enforce-exclusivity=unchecked"])]
 
 let package = Package(
     name: "StarCore",
