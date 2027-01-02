@@ -15,7 +15,7 @@ struct RootView: View {
             SceneView(world: w).id(w.id)
             w.veil.color.opacity(app.section == .home && app.path.isEmpty && !app.playerShown ? 0.5 : app.section == .worlds ? 0.7 : 1).ignoresSafeArea().allowsHitTesting(false)
             shell(w, calm)
-                .opacity(app.playerShown ? 0 : 1).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
+                .modifier(Parked(app.playerShown)).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
             if app.playerShown { PlayerScreen().transition(w.entrance(calm: calm)).zIndex(2) }
             NoticeView().zIndex(3)
         }
@@ -32,7 +32,7 @@ struct RootView: View {
         let pages = ZStack {
             ForEach(Section.allCases.filter { visited.contains($0) || $0 == app.section }) { s in
                 let on = s == app.section
-                SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0)).modifier(EntranceModifier(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1)).opacity(on ? 1 : 0)
+                SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0)).modifier(EntranceModifier(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1)).modifier(Parked(!on))
                     .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,18 +62,22 @@ extension AppModel {
     }
 }
 
-/// Keeps pages out of sight in the world they were last seen in until a change of world has played out, then lets them follow one by one.
-/// Otherwise every page visited so far is built anew in the very frame the transition starts.
+/// Keeps pages out of sight in the world they were last seen in until a change of world has played out and nobody is touching the screen,
+/// then lets them follow one by one. Otherwise every page visited so far is built anew in the very frame the transition starts.
 private struct HeldWorld: ViewModifier {
     let visible: Bool, turn: Int
     @Environment(\.world) private var w
     @State private var held: World?
     func body(content: Content) -> some View {
-        content.environment(\.world, visible ? w : held ?? w)
+        let mine = visible ? w : held ?? w
+        // What the system hands down for light and dark is set here too, or it would reach every page at once, and the visible one a second time.
+        content.environment(\.world, mine).environment(\.colorScheme, mine.scheme).tint(mine.palette.accent.color)
+            // A page in an old world will look different when it returns, so its drawings are let go.
+            .opacity(mine.id == w.id ? 1 : 0)
             .onChange(of: visible) { held = w }
             .task(id: w.id) {
-                if held != nil, !visible { try? await Task.sleep(for: .seconds(1 + 0.2 * Double(turn))) }
-                if !Task.isCancelled { held = w }
+                if held != nil, !visible { await Touches.calm(1.2 + 0.4 * Double(turn)) }
+                if !Task.isCancelled, !Lab.off.contains("follow") { held = w }
             }
     }
 }
@@ -89,10 +93,10 @@ private struct SectionStack: View {
     var body: some View {
         let path = app.stacks[section] ?? []
         ZStack {
-            root.environment(\.onScreen, active && path.isEmpty).opacity(path.isEmpty ? 1 : 0).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
+            root.environment(\.onScreen, active && path.isEmpty).modifier(Parked(!path.isEmpty)).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
             ForEach(Array(path.enumerated()), id: \.offset) { i, r in
                 let top = i == path.count - 1
-                RouteView(route: r).environment(\.onScreen, active && top).opacity(top ? 1 : 0).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
+                RouteView(route: r).environment(\.onScreen, active && top).modifier(Parked(!top)).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
             }
         }
         .overlay(alignment: .leading) {

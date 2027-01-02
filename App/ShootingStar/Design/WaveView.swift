@@ -88,12 +88,13 @@ struct WaveScrubber: View {
     let playing: Bool
     let onSeek: (Double) -> Void
     @Environment(\.world) private var w
+    @Environment(\.onScreen) private var onScreen
     @State private var drag: Double?
     @State private var cols: [Waveform.Column] = []
     @State private var width = 0.0
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !playing && drag == nil)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !onScreen || (!playing && drag == nil))) { _ in
             let now = drag ?? position(), f = duration > 0 ? now / duration : 0
             Canvas { c, s in
                 let r = CGRect(x: 0, y: 4, width: s.width, height: s.height - 8), x = s.width * f

@@ -94,13 +94,17 @@ struct TrackRow: View {
             }.buttonStyle(.plain)
             .accessibilityElement(children: .ignore).accessibilityLabel("\(track.title), \(track.displayArtist), \(Format.spoken(track.duration))\(track.isFavorite ? ", favorite" : "")\(gone ? ", file missing" : "")")
             .accessibilityAddTraits(selected == true || playing ? [.isButton, .isSelected] : .isButton)
-            if selected == nil {
+            if selected == nil, !Lab.off.contains("menu") {
                 Menu { TrackActions(tracks: [track], container: container) } label: { Icon(.more, size: 16).inked(.soft).frame(width: 34, height: 44).contentShape(Rectangle()) }.accessibilityLabel("Actions for \(track.title)")
             }
         }
         .frame(minHeight: 60)
-        .contextMenu { if selected == nil { TrackActions(tracks: [track], container: container) } }
+        .modifier(RowMenu(track: track, container: container, on: selected == nil))
     }
+}
+private struct RowMenu: ViewModifier {
+    let track: Track, container: Container?, on: Bool
+    func body(content: Content) -> some View { if Lab.off.contains("context") { content } else { content.contextMenu { if on { TrackActions(tracks: [track], container: container) } } } }
 }
 
 /// Three moving bars, or still ones while paused.
