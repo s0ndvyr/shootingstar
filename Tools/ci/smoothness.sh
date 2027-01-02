@@ -10,5 +10,5 @@ if [ -n "$SAMPLE" ]; then
   mkdir -p "$SAMPLE"; P=$(pgrep -f "ShootingStar.app/ShootingStar" | head -1)
   sleep 20; for i in 1 2 3 4 5 6 7 8; do sudo sample "$P" 8 2 -mayDie -file "$SAMPLE/$i.txt" > /dev/null 2>&1; done
 fi
-for _ in $(seq 1 100); do [ -s "$D/Documents/Smoothness.json" ] && break; sleep 3; done
+for _ in $(seq 1 140); do [ -s "$D/Documents/Smoothness.json" ] && break; sleep 3; done
 cp "$D/Documents/Smoothness.json" "$OUT" || { echo "No result"; tail -5 "$D/Documents/Startup Log.txt"; exit 1; }

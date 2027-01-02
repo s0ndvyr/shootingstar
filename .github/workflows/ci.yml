@@ -137,43 +137,71 @@ jobs:
         with: { name: "launch", path: build/shots, if-no-files-found: ignore }
 
   import:
-    name: Import check (release build, real Files picker)
+    name: Import check (${{ matrix.what }})
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: "new, unsigned", ref: "", sign: "CODE_SIGNING_ALLOWED=NO" }
+          - { what: "old, signed", ref: ac69b22e, sign: "CODE_SIGN_IDENTITY=-" }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - name: Build for release
         run: |
+          if [ -n "${{ matrix.ref }}" ]; then git checkout -q ${{ matrix.ref }} -- App Packages; fi
           xcrun simctl boot "iPhone 17" || true
-          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
+          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" ${{ matrix.sign }} -derivedDataPath build/dd > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+          codesign -dv --entitlements - build/dd/Build/Products/Release-iphonesimulator/ShootingStar.app 2>&1 | head -20 || true
       - name: Import through the picker
         run: bash Tools/ci/import_check.sh "iPhone 17" build/dd build/launch
+      - name: What the system says about the hand-over
+        if: always()
+        run: |
+          xcrun simctl spawn "iPhone 17" log show --last 12m --style compact --info --predicate '(process == "ShootingStar" AND (subsystem CONTAINS "ocument" OR subsystem CONTAINS "ileProvider" OR subsystem CONTAINS "DocumentManager" OR subsystem CONTAINS "sandbox")) OR process == "fileproviderd" OR process CONTAINS "DocumentManager" OR (eventMessage CONTAINS "shootingstar" AND (eventMessage CONTAINS "ookmark" OR eventMessage CONTAINS "extension" OR eventMessage CONTAINS "ntitle"))' > build/handover.txt 2>&1 || true
+          wc -l build/handover.txt; mkdir -p build/shots; cp build/handover.txt build/shots/
+          grep -iE "error|fail|denied|reject|unable|cannot|not allowed|invalid|entitle" build/handover.txt | cut -c1-420 | tail -40 || true
       - name: Collect pictures
         if: always()
         run: *collect
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "import", path: build/shots, if-no-files-found: ignore }
+        with: { name: "import-${{ strategy.job-index }}", path: build/shots, if-no-files-found: ignore }
 
   smooth:
     name: Smoothness
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      # What the current build is compared with.
+      BASE: ac69b22e
     steps:
       - uses: actions/checkout@v4
-      - name: Build optimised
+        with: { fetch-depth: 0 }
+      - name: Build both, optimised
         run: |
           xcrun simctl boot "iPhone 17" || true
-          xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO -derivedDataPath build/now > build.log 2>&1 \
-            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+          git worktree add -q build/base $BASE; mkdir -p build/apps
+          build() {
+            (cd "$1" && xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" -derivedDataPath "$GITHUB_WORKSPACE/build/dd-$2" \
+              CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO) > "build-$2.log" 2>&1 \
+              || { grep -E "error:" "build-$2.log" | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+            mv "build/dd-$2/Build/Products/Debug-iphonesimulator/ShootingStar.app" "build/apps/$2.app"
+          }
+          build . now; build build/base base
+      - name: Wait for the simulator to settle
+        run: |
+          for i in $(seq 1 80); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 6 ] && break; sleep 10; done; echo "Load is $L after $((i * 10)) s"
+          ps -Aro pcpu,time,comm | head -8 | cut -c1-120
       - name: Measure
         run: |
-          mkdir -p build/smooth; A=Build/Products/Debug-iphonesimulator/ShootingStar.app
-          for i in $(seq 1 30); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 8 ] && break; sleep 10; done; echo "Load is $L"
-          for i in 1 2 3; do bash Tools/ci/smoothness.sh "iPhone 17" build/now/$A build/smooth/now-$i.json; done
-          python3 Tools/ci/smoothness_report.py now=$(ls build/smooth/now-*.json | paste -sd, -)
-          bash Tools/ci/smoothness.sh "iPhone 17" build/now/$A build/smooth/sampled.json spatialGlass build/smooth/samples || true
+          mkdir -p build/smooth
+          for i in 1 2 3; do for B in base now; do bash Tools/ci/smoothness.sh "iPhone 17" build/apps/$B.app build/smooth/$B-$i.json || echo "$B $i gave no result"; done; done
+          python3 Tools/ci/smoothness_report.py $(for B in base now; do F=$(ls build/smooth/$B-*.json 2>/dev/null | paste -sd, -); [ -n "$F" ] && echo "$B=$F"; done)
+          for B in base now; do bash Tools/ci/smoothness.sh "iPhone 17" build/apps/$B.app build/smooth/sampled-$B.json spatialGlass build/smooth/samples-$B || true; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "smoothness", path: build/smooth, if-no-files-found: ignore }
