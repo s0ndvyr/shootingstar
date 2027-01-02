@@ -20,7 +20,7 @@ struct RootView: View {
             NoticeView().zIndex(3)
         }
         .environment(\.world, w).environment(\.calm, calm)
-        .preferredColorScheme(w.scheme).tint(w.palette.accent.color)
+        .preferredColorScheme(Lab.off.contains("scheme") ? .dark : w.scheme).tint(w.palette.accent.color)
         .sheet(item: $app.sheet) { SheetView(sheet: $0).environment(\.world, w).environment(\.calm, calm).environment(app) }
         .sheet(isPresented: Bindable(app.importer).isPresented) { ImportSheet().environment(\.world, w).environment(\.calm, calm).environment(app) }
         .onOpenURL { app.receive($0) }
@@ -46,11 +46,15 @@ struct RootView: View {
             }
         // One structure for every place the navigation can be in. With a branch for each, a change of world threw all pages away.
         let place = w.nav.place, below = place != .top && place != .leading && place != .trailing
-        pages
-            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: place == .floating ? 10 : 6) { MiniPlayer(); if below { NavBar() } } }
-            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if place == .top { NavBar() } }.zIndex(5) }
-            .safeAreaInset(edge: .leading, spacing: 0) { VStack(spacing: 0) { if place == .leading { NavBar() } } }
-            .safeAreaInset(edge: .trailing, spacing: 0) { VStack(spacing: 0) { if place == .trailing { NavBar() } } }
+        HStack(spacing: 0) {
+            VStack(spacing: 0) { if place == .leading, !Lab.off.contains("bars") { NavBar() } }.layoutPriority(1).zIndex(4)
+            VStack(spacing: 0) {
+                VStack(spacing: 0) { if place == .top, !Lab.off.contains("bars") { NavBar() } }.layoutPriority(1).zIndex(5)
+                pages
+                VStack(spacing: place == .floating ? 10 : 6) { if !Lab.off.contains("bars") { MiniPlayer(); if below { NavBar() } } }.layoutPriority(1).zIndex(4)
+            }
+            VStack(spacing: 0) { if place == .trailing, !Lab.off.contains("bars") { NavBar() } }.layoutPriority(1).zIndex(4)
+        }
     }
 }
 
@@ -59,6 +63,19 @@ extension AppModel {
     var currentFolder: UUID? {
         if case .container(let id) = path.last, library.snapshot.container(id)?.kind == .folder { return id }
         return nil
+    }
+}
+
+/// Gives a page all the room there is, or the room it had until it is free to change. Navigation differs in size from world to world, and
+/// every page out of sight would be laid out again for it.
+private struct HeldSize: Layout {
+    let free: Bool
+    func makeCache(subviews: Subviews) -> CGSize? { nil }
+    func updateCache(_ c: inout CGSize?, subviews: Subviews) {}
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout CGSize?) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout CGSize?) {
+        if free || cache == nil { cache = b.size }
+        for s in subviews { s.place(at: b.origin, proposal: ProposedViewSize(cache ?? b.size)) }
     }
 }
 
@@ -71,7 +88,7 @@ private struct HeldWorld: ViewModifier {
     func body(content: Content) -> some View {
         let mine = visible ? w : held ?? w
         // What the system hands down for light and dark is set here too, or it would reach every page at once, and the visible one a second time.
-        content.environment(\.world, mine).environment(\.colorScheme, mine.scheme).tint(mine.palette.accent.color)
+        HeldSize(free: mine.id == w.id || Lab.off.contains("hold")) { content }.environment(\.world, mine).environment(\.colorScheme, mine.scheme).tint(mine.palette.accent.color)
             // A page in an old world will look different when it returns, so its drawings are let go.
             .opacity(mine.id == w.id ? 1 : 0)
             .onChange(of: visible) { held = w }

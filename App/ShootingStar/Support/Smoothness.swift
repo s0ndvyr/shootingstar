@@ -34,11 +34,12 @@ final class Smoothness: NSObject {
     /// One activity over and over, for a profiler to watch and to compare what each kind of drawing costs.
     static func repeating(_ what: String, _ app: AppModel) async {
         let s = Smoothness(app), l = CADisplayLink(target: s, selector: #selector(frame)); l.add(to: .main, forMode: .common); defer { l.invalidate() }
-        if !Lab.off.contains("visits") { for p in Section.allCases + [.home] { app.go(p); try? await Task.sleep(for: .seconds(0.9)) } }
+        if !Lab.off.contains("visits") { for p in Section.allCases.filter({ !Lab.off.contains($0.rawValue) }) + [.home] { app.go(p); try? await Task.sleep(for: .seconds(0.9)) } }
         StartupLog.note("repeat: \(what)")
         switch what {
         case "scroll": app.go(.library); app.open(.songs); try? await Task.sleep(for: .seconds(2)); for _ in 0..<3 { await s.scroll(what, 4) }
         case "pages": for _ in 0..<3 { for p in [Section.library, .studio, .record, .worlds, .home] { await s.measure(what, 0.8) { app.go(p) } } }
+        case "player": for i in 0..<10 { await s.measure(what, 0.9) { app.withWorldAnimation { app.playerShown = i % 2 == 0 } } }
         default: for w in WorldID.allCases { await s.measure(what, 1) { app.enter(w) } }
         }
         let p = s.phases, n = Double(p.count), t = p.reduce(0) { $0 + $1.seconds }
