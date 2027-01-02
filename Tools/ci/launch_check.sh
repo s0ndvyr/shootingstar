@@ -10,7 +10,7 @@ data() { xcrun simctl get_app_container "$SIM" $ID data; }
 run() {
   echo "== $1"
   xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "platform=iOS Simulator,name=$SIM" -only-testing:"ShootingStarUITests/LaunchTests/$1" \
-    CODE_SIGNING_ALLOWED=NO -derivedDataPath "$DD" -resultBundlePath "$OUT/$1.xcresult" | grep -E "error:|Test Case.*(passed|failed)|Terminating" | sed "s#$PWD/##" | head -20 || FAILED=1
+    CODE_SIGNING_ALLOWED=NO -derivedDataPath "$DD" -resultBundlePath "$OUT/$1.xcresult" | grep -E "error:|NOTE |Test Case.*(passed|failed)|Terminating" | sed "s#$PWD/##" | head -20 || FAILED=1
 }
 xcrun simctl uninstall "$SIM" $ID 2>/dev/null
 run test1FreshInstallOpensAndStaysOpen

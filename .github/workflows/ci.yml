@@ -94,6 +94,8 @@ jobs:
                   n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"]).rsplit(".", 1)[0]
                   if a["exportedFileName"].endswith((".png", ".jpg", ".heic")):
                       subprocess.run(["sips", "-Z", "1100", "-s", "format", "jpeg", "-s", "formatOptions", "82", "build/raw/" + a["exportedFileName"], "--out", f"build/shots/{n}.jpg"], capture_output=True)
+                  elif a["exportedFileName"].endswith(".mp4") and t.get("testIdentifier", "") :
+                      subprocess.run(["cp", "build/raw/" + a["exportedFileName"], "build/shots/" + re.sub(r"\W+", "-", t["testIdentifier"]).strip("-") + ".mp4"])
                   elif a["exportedFileName"].endswith(".ips"):
                       # A crash report: one header line, then JSON. Print what matters and keep the file.
                       raw = open("build/raw/" + a["exportedFileName"]).read()

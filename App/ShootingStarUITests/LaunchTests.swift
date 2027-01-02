@@ -6,7 +6,13 @@ final class LaunchTests: XCTestCase {
     private let app = XCUIApplication()
     override func setUp() { continueAfterFailure = false }
     private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
-    private func see(_ e: XCUIElement, _ t: Double = 20, _ why: String = "", line: UInt = #line) { XCTAssertTrue(e.waitForExistence(timeout: t), "\(why) \(e). App state \(app.state.rawValue)", line: line) }
+    private func see(_ e: XCUIElement, _ t: Double = 20, _ why: String = "", line: UInt = #line) {
+        if e.waitForExistence(timeout: t) { return }
+        // Tells a tap that got lost from a page that is slow to come.
+        let on = ["home", "library", "studio", "record", "worlds"].filter { id("nav-\($0)").exists && id("nav-\($0)").isSelected }
+        print("NOTE \(Date()) selected: \(on), came late: \(e.exists)"); shot("launch-stuck")
+        XCTFail("\(why) \(e). App state \(app.state.rawValue), selected \(on), came late \(e.exists)", line: line)
+    }
     private func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     private func stays(_ seconds: Double, line: UInt = #line) {
         let end = Date().addingTimeInterval(seconds)
