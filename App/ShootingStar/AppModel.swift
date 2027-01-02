@@ -3,6 +3,7 @@ import StarDSP
 import StarLibrary
 import StarThemes
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum Section: String, CaseIterable, Codable, Identifiable {
     case home, library, studio, record, worlds
@@ -115,11 +116,11 @@ final class AppModel {
         Task { while !launched { try? await Task.sleep(for: .milliseconds(50)) }; importer.add([u]) }
     }
 
-    /// Lets the listener choose songs or folders, which then go to the folder on screen.
-    func chooseFiles() {
+    /// Lets the listener choose songs, or whole folders, which then go to the folder on screen.
+    func chooseFiles(folders: Bool = false) {
         let folder = currentFolder
-        FilePicker.choose(Importer.types, several: true) { [self] a in
-            switch a { case .files(let u): importer.add(u, into: folder, keepFolders: settings.keepFolders, copies: true); case .cancelled: break; case .silence: library.problem = FilePicker.silence }
+        FilePicker.choose(folders ? [.folder] : Importer.types, several: true, inPlace: folders) { [self] a in
+            switch a { case .files(let u): importer.add(u, into: folder, keepFolders: settings.keepFolders, copies: !folders); case .cancelled: break; case .silence: library.problem = folders ? FilePicker.folderSilence : FilePicker.silence }
         }
     }
 

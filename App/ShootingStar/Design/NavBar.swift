@@ -157,7 +157,7 @@ struct NavBar: View {
         VStack(alignment: .leading, spacing: 0) {
             switch m {
             case "✦": line("About Shooting Star…") { app.open(.about, in: .home) }; rule; line("Worlds") { app.go(.worlds) }; line("Settings…") { app.open(.settings, in: .home) }
-            case "File": line("Import…") { app.chooseFiles() }; line("New Playlist…") { app.sheet = .create(.playlist, parent: nil, tracks: []) }; line("New Folder…") { app.sheet = .create(.folder, parent: nil, tracks: []) }; line("New Project…") { app.sheet = .create(.project, parent: nil, tracks: []) }; rule; line("Find…") { app.open(.search, in: .library) }
+            case "File": line("Import…") { app.chooseFiles() }; line("Import Folder…") { app.chooseFiles(folders: true) }; line("New Playlist…") { app.sheet = .create(.playlist, parent: nil, tracks: []) }; line("New Folder…") { app.sheet = .create(.folder, parent: nil, tracks: []) }; line("New Project…") { app.sheet = .create(.project, parent: nil, tracks: []) }; rule; line("Find…") { app.open(.search, in: .library) }
             case "View": ForEach(Section.allCases) { s in line(s.title, checked: s == app.section) { app.go(s) } }
             case "Sound": ForEach(StudioTab.allCases) { t in line(t.title) { app.studioTab = t; app.go(.studio) } }
             default: line("Listening Stats") { app.open(.stats, in: .library) }; line("Find Duplicates") { app.open(.duplicates, in: .library) }; line("Storage") { app.open(.storage, in: .library) }; rule; line("Empty Trash…") { app.open(.trash, in: .library) }

@@ -10,6 +10,7 @@ struct LibraryScreen: View {
         Page("Library", subtitle: s.songs.isEmpty ? nil : "\(Format.count(s.songs.count, "song")) · \(Format.long(s.songs.reduce(0) { $0 + $1.duration }))", actions: {
             GlyphButton(.search, "Search", size: 40) { app.open(.search) }
             GlyphButton(.importFile, "Import music", size: 40) { app.chooseFiles() }.accessibilityIdentifier("import")
+                .contextMenu { Button { app.chooseFiles() } label: { Label("Import Music", systemImage: "square.and.arrow.down") }; Button { app.chooseFiles(folders: true) } label: { Label("Import Folder", systemImage: "folder.badge.plus") } }
         }) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                 tile("Songs", .song, s.songs.count, .songs); tile("Albums", .album, h.albums.count, .albums)

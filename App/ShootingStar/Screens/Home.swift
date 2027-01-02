@@ -32,6 +32,7 @@ struct HomeScreen: View {
             GlyphButton(.search, "Search", size: 40) { app.open(.search) }
             Menu {
                 Button { app.chooseFiles() } label: { Label("Import Music", systemImage: "square.and.arrow.down") }
+                Button { app.chooseFiles(folders: true) } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
                 Button { app.go(.record) } label: { Label("New Recording", systemImage: "mic") }
                 Button { app.sheet = .create(.playlist, parent: nil, tracks: []) } label: { Label("New Playlist", systemImage: "music.note.list") }
                 Button { app.sheet = .create(.project, parent: nil, tracks: []) } label: { Label("New Project", systemImage: "shippingbox") }

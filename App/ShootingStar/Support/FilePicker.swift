@@ -3,9 +3,10 @@ import UniformTypeIdentifiers
 
 /// The Files picker, asking for copies.
 ///
-/// SwiftUI's own importer asks to open files in place. That needs the system to hand this app a permission tied to its signature, and when
-/// the hand-over fails the picker just closes and nothing is called. Copies arrive inside the app's own folder, where no permission is
-/// needed, and this class also notices a picker that closes without an answer, so choosing a file can never end in silence.
+/// SwiftUI's own importer asks to open files in place. The system then checks this app's bundle identifier against the one it was signed
+/// with, and if somebody signed it again under another one, the picker closes and nothing is called. Copies arrive inside the app's own
+/// folder and need no such permission. Folders cannot be copied that way, so they still open in place. This class also notices a picker
+/// that closes without an answer, so choosing something can never end in silence.
 @MainActor
 final class FilePicker: NSObject, UIDocumentPickerDelegate {
     enum Answer { case files([URL]), cancelled, silence }
@@ -14,15 +15,15 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     private let controller: UIDocumentPickerViewController
     private var answer: ((Answer) -> Void)?
 
-    private init(_ types: [UTType], several: Bool, _ f: @escaping (Answer) -> Void) {
-        controller = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+    private init(_ types: [UTType], several: Bool, inPlace: Bool, _ f: @escaping (Answer) -> Void) {
+        controller = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: !inPlace)
         answer = f; super.init()
         controller.allowsMultipleSelection = several; controller.shouldShowFileExtensions = true; controller.delegate = self
     }
 
-    static func choose(_ types: [UTType], several: Bool = false, _ f: @escaping (Answer) -> Void) {
+    static func choose(_ types: [UTType], several: Bool = false, inPlace: Bool = false, _ f: @escaping (Answer) -> Void) {
         guard open == nil else { return }
-        let p = FilePicker(types, several: several, f); open = p
+        let p = FilePicker(types, several: several, inPlace: inPlace, f); open = p
         Task { await p.run(); open = nil }
     }
 
@@ -57,4 +58,5 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { finish(.cancelled) }
 
     static let silence = "Files closed without handing anything over. Try again, or hold the song in Files, tap Share and choose Shooting Star."
+    static let folderSilence = "Files would not hand over that folder, which can happen when an app was signed again. Choose Import Music instead, open the folder there, tap one song, then Select All and Open."
 }

@@ -27,7 +27,7 @@ final class Importer {
     var progress: Double { items.isEmpty ? 0 : Double(finished) / Double(items.count) }
 
     nonisolated static let extensions: Set<String> = ["mp3", "m4a", "aac", "mp4", "wav", "wave", "aif", "aiff", "aifc", "flac", "caf"]
-    nonisolated static let types = [UTType.audio, .folder, .mp3, .mpeg4Audio, .wav, .aiff, UTType("org.xiph.flac"), UTType("com.apple.coreaudio-format")].compactMap { $0 }
+    nonisolated static let types = [UTType.audio, .mp3, .mpeg4Audio, .wav, .aiff, UTType("org.xiph.flac"), UTType("com.apple.coreaudio-format")].compactMap { $0 }
 
     /// Accepts files and folders. With `keepFolders`, the folder structure is recreated in the library. `copies` says that the files were
     /// made for this app by the picker and can go once they are in the library; anything else is somebody's original and only read.

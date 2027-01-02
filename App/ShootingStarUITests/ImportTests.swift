@@ -13,8 +13,8 @@ final class ImportTests: XCTestCase {
     private func file(_ n: String) -> XCUIElement { app.cells.matching(NSPredicate(format: "label CONTAINS[c] %@ OR identifier CONTAINS[c] %@", n, n)).firstMatch }
 
     /// Opens the picker, walks to "On My iPhone" and then into `folder`, if one is given.
-    private func openPicker(_ folder: String? = nil) {
-        id("nav-library").tap(); see(id("import")); id("import").tap()
+    private func openPicker(_ folder: String? = nil, whole: Bool = false) {
+        if whole { id("nav-home").tap(); see(id("home-more")); id("home-more").tap(); see(app.buttons["Import Folder"].firstMatch); app.buttons["Import Folder"].firstMatch.tap() } else { id("nav-library").tap(); see(id("import")); id("import").tap() }
         see(app.navigationBars.firstMatch, 30, "The picker opens"); Thread.sleep(forTimeInterval: 2); shot("import-picker")
         if !file("Picker ").waitForExistence(timeout: 5) {
             let browse = app.tabBars.buttons["Browse"].firstMatch
@@ -59,11 +59,11 @@ final class ImportTests: XCTestCase {
         app.launch(); see(id("nav-library"), 90); openPicker("Picker Folder"); open(["Deep A"]); outcome(["1 song added"], "import-deep"); songs(9)
     }
 
-    /// With a folder open and nothing chosen in it, "Open" takes the whole folder.
+    /// Files cannot hand over a folder as a copy, so folders have an entry of their own.
     func test5AWholeFolder() {
-        app.launch(); see(id("nav-library"), 90); openPicker("Picker Folder"); see(file("Deep A"), 10); shot("import-folder")
+        app.launch(); see(id("nav-library"), 90); openPicker("Picker Folder", whole: true); Thread.sleep(forTimeInterval: 2); shot("import-folder")
         let b = app.buttons["Open"].firstMatch; see(b); XCTAssertTrue(b.isEnabled, "A folder can be chosen"); b.tap()
-        outcome(["1 song added", "1 file already in your library"], "import-folder-done"); songs(10)
+        outcome(["1 song added", "1 file already in your library"], "import-folder-done"); id("nav-library").tap(); songs(10)
         see(app.buttons["tile-Folders"].firstMatch); XCTAssertEqual(app.buttons["tile-Folders"].firstMatch.label, "Folders, 2", "Its structure is kept")
     }
 

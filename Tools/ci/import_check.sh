@@ -25,15 +25,22 @@ tone(d + "/Picker Folder/Deep A.wav", 440, 5); tone(d + "/Picker Folder/Inside/D
 for a, b in [("a.mp3", "Picker mp3.mp3"), ("a.flac", "Picker flac.flac"), ("a.m4a", "Picker aac.m4a"), ("alac.m4a", "Picker alac.m4a"), ("a.caf", "Picker caf.caf"), ("raw.aac", "Picker raw.aac"), ("truncated.m4a", "Picker broken.m4a")]: shutil.copy(src + a, d + "/" + b)
 P
 ls -la "$FILES"
-xcrun simctl uninstall "$SIM" $ID 2>/dev/null
+xcrun simctl uninstall "$UDID" $ID 2>/dev/null
+# The Files service learns about files when it starts, not while they are put there behind its back.
+xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
+for i in $(seq 1 60); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 8 ] && break; sleep 5; done; echo "Load is $L after $((i * 5)) s"
 for T in ${4:-$(grep -oE "func test[0-9A-Za-z]+" App/ShootingStarUITests/ImportTests.swift | cut -c6-)}; do
   echo "== $T"
-  xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "platform=iOS Simulator,name=$SIM" -only-testing:"ShootingStarUITests/ImportTests/$T" \
+  xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "platform=iOS Simulator,id=$UDID" -only-testing:"ShootingStarUITests/ImportTests/$T" \
     CODE_SIGNING_ALLOWED=NO -derivedDataPath "$DD" -resultBundlePath "$OUT/$T.xcresult" > "$OUT/$T.log" 2>&1 || FAILED=1
   grep -E "error:|Test Case.*(passed|failed)|Terminating" "$OUT/$T.log" | sed "s#$PWD/##" | cut -c1-600 | head -20
+  if [ $FAILED = 1 ]; then
+    xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "Cannot get URL for item" OR eventMessage CONTAINS "empty array of items" OR eventMessage CONTAINS "Failed to copy the imported" OR (subsystem == "com.apple.DocumentManager" AND messageType == error)' 2>/dev/null | cut -c1-400 | tail -12
+  fi
   grep -A70 "NOTE screen" "$OUT/$T.log" | cut -c1-170 | head -90
+  [ $FAILED = 1 ] && [ "$T" = test1OneSong ] && { echo "Nothing can be picked here, so the other tests would only repeat this."; break; }
 done
-D=$(xcrun simctl get_app_container "$SIM" $ID data)
+D=$(xcrun simctl get_app_container "$UDID" $ID data)
 echo "== Trace"; grep "files:" "$D/Documents/Startup Log.txt"
 echo "== What is stored"; ls -la "$D/Library/Application Support/ShootingStar/Media"; ls -laR "$D/tmp" | head -30
 exit $FAILED
