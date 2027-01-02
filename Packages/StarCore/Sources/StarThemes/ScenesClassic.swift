@@ -215,7 +215,12 @@ extension Scene {
         p.sky([Stop(0, RGBA(0x020616)), Stop(0.4, RGBA(0x06173a)), Stop(0.66, RGBA(0x0d3a55)), Stop(0.75, RGBA(0x176367)), Stop(1, RGBA(0x04121f))])
         p.stars(150, seed: 9, below: 0.64, color: RGBA(0xe6fbff))
         var d = Dice(3)
-        func range(_ base: Double, _ amp: Double, _ n: Int, _ d: inout Dice) -> [Point] { (0...n).map { Point(w * Double($0) / Double(n), h * base - ($0 % 2 == 1 ? d(0.5, 1) : d(0, 0.32)) * amp) } }
+        func range(_ base: Double, _ amp: Double, _ n: Int, _ d: inout Dice) -> [Point] {
+            (0...n).map { (k: Int) -> Point in
+                let dip: Double = k % 2 == 1 ? d(0.5, 1) : d(0, 0.32)
+                return Point(w * Double(k) / Double(n), h * base - dip * amp)
+            }
+        }
         p.ridge(range(0.72, 86, 9, &d), .linear([Stop(0, RGBA(0x1c4b62)), Stop(1, RGBA(0x0c2a3c))], from: Point(0, h * 0.6), to: Point(0, h * 0.75)))
         let front = range(0.745, 62, 13, &d)
         p.ridge(front, .linear([Stop(0, RGBA(0x0a2436)), Stop(1, RGBA(0x04101c))], from: Point(0, h * 0.66), to: Point(0, h * 0.76)))
@@ -227,7 +232,11 @@ extension Scene {
         let w = p.w, h = p.h
         for (k, band) in [(0.44, 0.33, 0x3dffb0, 0x1fb6c9, 23.0), (0.33, 0.27, 0x59ffd8, 0x7a5cff, 31), (0.53, 0.22, 0x9dff7a, 0x24d6a0, 19)].enumerated() {
             let n = 15, c = RGBA(UInt32(band.2)), top = RGBA(UInt32(band.3)), kk = Double(k)
-            let foot = (0...n).map { i -> Point in let u = Double(i) / Double(n); return Point(u * w * 1.2 - w * 0.1, h * band.0 - 34 * sin(u * 5 + 2 * .pi * t / band.4 + kk * 2) - 14 * sin(u * 11 - 2 * .pi * t / (band.4 * 0.6))) }
+            let foot = (0...n).map { (i: Int) -> Point in
+                let u: Double = Double(i) / Double(n), turn: Double = 2 * .pi * t
+                let slow: Double = 34 * sin(u * 5 + turn / band.4 + kk * 2), quick: Double = 14 * sin(u * 11 - turn / (band.4 * 0.6))
+                return Point(u * w * 1.2 - w * 0.1, h * band.0 - slow - quick)
+            }
             for i in 0..<n {
                 let a = foot[i], b = foot[i + 1], hh = h * band.1 * (0.75 + 0.25 * sin(Double(i) * 1.7 + t * 0.35 + kk)), g = 0.5 + 0.5 * sin(Double(i) * 0.9 - t * 0.5 + kk * 1.3)
                 p.poly([Point(a.x - 1, a.y), Point(b.x + 1, b.y), Point(b.x + 15, b.y - hh), Point(a.x + 13, a.y - hh)], .linear([Stop(0, c.alpha(0)), Stop(0.06, c.alpha(0.7)), Stop(0.4, c.mix(top, 0.6).alpha(0.3)), Stop(1, top.alpha(0))], from: Point(a.x, a.y + 6), to: Point(a.x + 8, a.y - hh)), alpha: 0.28 + 0.5 * g, blend: .screen)
@@ -310,7 +319,11 @@ extension Scene {
             p.glow(x, y, s * 3, c.alpha(0.34), blend: .screen)
             for k in 0..<7 {
                 let u = (Double(k) - 3) / 3, len = s * (k % 2 == 0 ? 2.9 : 2)
-                p.add(Pen.smooth((0...4).map { m in let v = Double(m) / 4; return Point(x + u * rx * (0.75 - 0.2 * v) + s * 0.2 * v * sin(2 * .pi * (t / 4 - v * 0.8) + Double(k)), y + len * v) }, closed: false), .linear([Stop(0, c.alpha(0.75)), Stop(1, c.alpha(0))], from: Point(x, y), to: Point(x, y + len)), stroke: k % 2 == 0 ? 1.1 : 2)
+                let strand = (0...4).map { (m: Int) -> Point in
+                    let v: Double = Double(m) / 4, sway: Double = sin(2 * .pi * (t / 4 - v * 0.8) + Double(k)), base: Double = x + u * rx * (0.75 - 0.2 * v)
+                    return Point(base + s * 0.2 * v * sway, y + len * v)
+                }
+                p.add(Pen.smooth(strand, closed: false), .linear([Stop(0, c.alpha(0.75)), Stop(1, c.alpha(0))], from: Point(x, y), to: Point(x, y + len)), stroke: k % 2 == 0 ? 1.1 : 2)
             }
             p.add([.move(Point(x - rx, y + ry * 0.2)), .curve(Point(x - rx, y - ry * 1.25), Point(x + rx, y - ry * 1.25), Point(x + rx, y + ry * 0.2)), .quad(Point(x + rx * 0.5, y + ry * 0.5), Point(x, y + ry * 0.22)), .quad(Point(x - rx * 0.5, y + ry * 0.5), Point(x - rx, y + ry * 0.2)), .close], .radial([Stop(0, RGBA(0xffffff, 0.8)), Stop(0.35, c.alpha(0.55)), Stop(1, c.alpha(0.2))], center: Point(x, y - ry * 0.1), radius: s * 1.1))
             p.add([.move(Point(x - rx, y + ry * 0.2)), .curve(Point(x - rx, y - ry * 1.25), Point(x + rx, y - ry * 1.25), Point(x + rx, y + ry * 0.2))], .solid(c.mix(.white, 0.6)), stroke: 1, alpha: 0.8)

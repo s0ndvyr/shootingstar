@@ -12,8 +12,11 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     enum Answer { case files([URL]), cancelled, silence }
 
     private static var open: FilePicker?
+    /// The last one stays alive, so that an answer arriving after the picker has gone still counts.
+    private static var last: FilePicker?
     private let controller: UIDocumentPickerViewController
-    private var answer: ((Answer) -> Void)?
+    private let answer: (Answer) -> Void
+    private var answered = false
 
     private init(_ types: [UTType], several: Bool, inPlace: Bool, _ f: @escaping (Answer) -> Void) {
         controller = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: !inPlace)
@@ -23,35 +26,50 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
 
     static func choose(_ types: [UTType], several: Bool = false, inPlace: Bool = false, _ f: @escaping (Answer) -> Void) {
         guard open == nil else { return }
-        let p = FilePicker(types, several: several, inPlace: inPlace, f); open = p
+        let p = FilePicker(types, several: several, inPlace: inPlace, f); open = p; last = p
         Task { await p.run(); open = nil }
     }
 
     /// Returns once no picker is on screen, so that something else can be shown.
     static func closed() async { while open != nil { try? await Task.sleep(for: .milliseconds(50)) } }
 
-    private static var top: UIViewController? {
-        var v = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
-        while let n = v?.presentedViewController, !n.isBeingDismissed { v = n }
-        return v
+    /// Whatever is in front, once it is able to present: a menu or sheet on its way out would make iOS drop the request.
+    private static func host() async -> UIViewController? {
+        var front: UIViewController?
+        for _ in 0..<60 {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            front = (scenes.compactMap(\.keyWindow).first ?? scenes.flatMap(\.windows).first { !$0.isHidden })?.rootViewController
+            while let n = front?.presentedViewController, !n.isBeingDismissed { front = n }
+            if let front, front.viewIfLoaded?.window != nil, front.presentedViewController == nil, !front.isBeingPresented { return front }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return front
     }
     private var showing: Bool { controller.presentingViewController != nil || controller.viewIfLoaded?.window != nil }
 
     private func run() async {
-        // A menu that is still closing can swallow the first attempt.
-        for _ in 0..<5 where !showing { Self.top?.present(controller, animated: true); try? await Task.sleep(for: .milliseconds(400)) }
+        // iOS runs the picker as a program of its own, which can take seconds to start. Asking again too soon only disturbs it.
+        for attempt in 1...3 where !showing && !answered {
+            guard let h = await Self.host() else { continue }
+            if attempt > 1 { StartupLog.note("files: picker asked for again, \(type(of: h)), busy \(h.presentedViewController != nil)") }
+            h.present(controller, animated: true)
+            for _ in 0..<100 where !showing { try? await Task.sleep(for: .milliseconds(50)) }
+        }
         StartupLog.note("files: picker \(showing ? "opened" : "could not be opened")")
         while showing { try? await Task.sleep(for: .milliseconds(50)) }
         // The answer normally comes before the picker has left the screen; give a slow one time.
-        for _ in 0..<40 where answer != nil { try? await Task.sleep(for: .milliseconds(50)) }
-        finish(.silence)
+        for _ in 0..<40 where !answered { try? await Task.sleep(for: .milliseconds(50)) }
+        if !answered { finish(.silence) }
     }
 
+    /// Every hand-over is passed on, also one that comes late or in several parts: a chosen song must never be dropped here.
     private func finish(_ a: Answer) {
-        guard let f = answer else { return }
-        answer = nil
-        switch a { case .files(let u): StartupLog.note("files: picker answered, \(u.count) chosen"); case .cancelled: StartupLog.note("files: picker cancelled"); case .silence: StartupLog.note("files: picker closed WITHOUT an answer") }
-        f(a)
+        switch a {
+        case .files(let u): answered = true; StartupLog.note("files: picker answered, \(u.count) chosen")
+        case .cancelled: answered = true; StartupLog.note("files: picker cancelled")
+        case .silence: StartupLog.note("files: picker closed WITHOUT an answer")
+        }
+        answer(a)
     }
 
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finish(urls.isEmpty ? .silence : .files(urls)) }

@@ -15,18 +15,19 @@ final class ImportTests: XCTestCase {
     /// Opens the picker, walks to "On My iPhone" and then into `folder`, if one is given.
     private func openPicker(_ folder: String? = nil, whole: Bool = false) {
         if whole { id("nav-home").tap(); see(id("home-more")); id("home-more").tap(); see(app.buttons["Import Folder"].firstMatch); app.buttons["Import Folder"].firstMatch.tap() } else { id("nav-library").tap(); see(id("import")); id("import").tap() }
-        see(app.navigationBars.firstMatch, 30, "The picker opens"); Thread.sleep(forTimeInterval: 2); shot("import-picker")
-        if !file("Picker ").waitForExistence(timeout: 5) {
-            let browse = app.tabBars.buttons["Browse"].firstMatch
-            for _ in 0..<3 where !file("On My iPhone").exists && browse.exists { browse.tap(); Thread.sleep(forTimeInterval: 1) }
-            if file("On My iPhone").exists { file("On My iPhone").tap() }
+        // Files starts as a program of its own and remembers the folder it was in last. Walk from wherever it is to "On My iPhone".
+        let browse = app.buttons.matching(NSPredicate(format: "label == 'Browse'")).firstMatch; see(browse, 60, "The picker opens"); Thread.sleep(forTimeInterval: 2); shot("import-picker")
+        for _ in 0..<8 where !file("Picker One").exists {
+            if file("On My iPhone").exists { file("On My iPhone").tap() } else if back.exists { back.tap() } else { browse.tap() }
+            Thread.sleep(forTimeInterval: 1.5)
         }
-        see(file("Picker "), 20, "The songs in Files")
-        if let folder { file(folder).tap(); Thread.sleep(forTimeInterval: 1.5) }
+        see(file("Picker One"), 20, "The songs in Files")
+        if let folder { file(folder).tap(); see(file("Deep A"), 20, "Inside the folder"); Thread.sleep(forTimeInterval: 1) }
     }
+    private var back: XCUIElement { app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label IN {'Back', 'Browse', 'On My iPhone'}")).firstMatch }
     private func open(_ names: [String]) {
-        for n in names { see(file(n), 10); file(n).tap() }
-        shot("import-chosen"); let b = app.buttons["Open"].firstMatch; see(b); b.tap()
+        for n in names { see(file(n), 10); file(n).tap(); Thread.sleep(forTimeInterval: 0.6); let c = file(n); print("NOTE tapped \(n), selected \(c.isSelected), value \(c.value ?? "-")") }
+        shot("import-chosen-\(names.count)-\(names[0].suffix(3))"); let b = app.buttons["Open"].firstMatch; see(b); b.tap()
     }
 
     /// The app's own account of what happened, then back to the library.

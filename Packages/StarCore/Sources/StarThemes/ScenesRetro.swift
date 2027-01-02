@@ -40,7 +40,7 @@ extension Scene {
         for i in 0..<9 { for j in 0..<5 { p.circle(w * 0.5 + (Double(i) - 4) * 13, h * 0.945 + (Double(j) - 2) * 10, 2.7, .hex(0x07485c, 0.75)) } }
     } live: { p, t in
         let w = p.w, h = p.h
-        for (i, c) in [0xff4f5e, 0xffd43b, 0x7dff6a, 0xff8c2e].enumerated() { let on = sin(t * (1.7 + Double(i) * 0.9) + Double(i) * 2) > 0.1, x = w * 0.72 + Double(i) * 17, y = 66.0, k = RGBA(UInt32(c)); if on { p.glow(x, y, 17, k.alpha(0.9), blend: .screen) }; p.circle(x, y, 4.2, .radial([Stop(0, on ? .white : k.mix(.black, 0.3)), Stop(1, on ? k : k.mix(.black, 0.55))], center: Point(x - 1, y - 1), radius: 5)) }
+        for (i, c) in [0xff4f5e, 0xffd43b, 0x7dff6a, 0xff8c2e].enumerated() { let beat: Double = sin(t * (1.7 + Double(i) * 0.9) + Double(i) * 2), on: Bool = beat > 0.1, x: Double = w * 0.72 + Double(i) * 17, y = 66.0, k: RGBA = RGBA(UInt32(c)); if on { p.glow(x, y, 17, k.alpha(0.9), blend: .screen) }; p.circle(x, y, 4.2, .radial([Stop(0, on ? .white : k.mix(.black, 0.3)), Stop(1, on ? k : k.mix(.black, 0.55))], center: Point(x - 1, y - 1), radius: 5)) }
         for g in [(0.9, 0.79, 34.0, 0.5), (0.76, 0.835, 23.0, -0.74)] {
             let x = w * g.0, y = h * g.1, n = g.2 > 30 ? 12 : 8, turn = (t * 0.6).rounded(.down) * g.3 + min(1, (t * 0.6 - (t * 0.6).rounded(.down)) * 5) * g.3
             p.poly((0..<n * 4).map { i in let a = Double(i) * .pi / Double(2 * n) + turn, r = i % 4 < 2 ? g.2 : g.2 * 0.78; return Point(x + cos(a) * r, y + sin(a) * r) }, .hex(0xff8a3c, 0.42)); p.circle(x, y, g.2 * 0.36, .hex(0x0d7ea4, 0.7))
