@@ -48,7 +48,9 @@ struct SurfaceView: View {
     var body: some View {
         let shape = FigureShape(figure)
         ZStack {
-            if let s = material.shadow {
+            if let s = material.shadow, depth == 0 {
+                Shade(figure: figure, color: s.color, sigma: s.radius * 0.5, x: s.x, y: s.y, hollow: material.fill.average.a < 0.98)
+            } else if let s = material.shadow {
                 // The shadow is cut out beneath translucent surfaces so they stay clear.
                 shape.fill(s.color.color).blur(radius: s.radius * 0.5 * (1 - depth * 0.6)).offset(x: s.x * (1 - depth), y: s.y * (1 - depth))
                     .mask { Rectangle().padding(-80).overlay { if material.fill.average.a < 0.98 { shape.fill(.black).blendMode(.destinationOut) } }.compositingGroup() }

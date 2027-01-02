@@ -11,6 +11,10 @@ final class Importer {
     private(set) var items: [Item] = []
     private(set) var running = false
     var isPresented = false
+    /// Set by the sheet once it is on screen.
+    @ObservationIgnored var seen = false
+    /// Called with the outcome when the sheet is not on screen at the end, so that no import ends unnoticed.
+    @ObservationIgnored var onUnseen: ((String, Bool) -> Void)?
     @ObservationIgnored private let library: Library
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var enriching: Task<Void, Never>?
@@ -25,16 +29,20 @@ final class Importer {
     nonisolated static let extensions: Set<String> = ["mp3", "m4a", "aac", "mp4", "wav", "wave", "aif", "aiff", "aifc", "flac", "caf"]
     nonisolated static let types = [UTType.audio, .folder, .mp3, .mpeg4Audio, .wav, .aiff, UTType("org.xiph.flac"), UTType("com.apple.coreaudio-format")].compactMap { $0 }
 
-    /// Accepts files and folders. With `keepFolders`, the folder structure is recreated in the library.
-    func add(_ urls: [URL], into folder: UUID? = nil, keepFolders: Bool = true) {
+    /// Accepts files and folders. With `keepFolders`, the folder structure is recreated in the library. `copies` says that the files were
+    /// made for this app by the picker and can go once they are in the library; anything else is somebody's original and only read.
+    func add(_ urls: [URL], into folder: UUID? = nil, keepFolders: Bool = true, copies: Bool = false) {
         if !running { items = [] }
-        isPresented = true
+        seen = isPresented && seen
+        // Two things cannot be shown at once: the work starts now, its sheet follows when the picker has gone.
+        let showing = Task { await FilePicker.closed(); isPresented = true }
         let previous = task
         running = true
+        // Permission is taken before anything else can end it.
+        let access = urls.filter { $0.startAccessingSecurityScopedResource() }
         task = Task {
             await previous?.value
-            let access = urls.filter { $0.startAccessingSecurityScopedResource() }
-            StartupLog.note("files: import begins, \(access.count) of \(urls.count) opened with permission")
+            StartupLog.note("files: import begins, \(urls.count) chosen, \(access.count) with borrowed access, \(urls.count { Self.isOurs($0, copies) }) copies")
             let found = await Task.detached { urls.flatMap { Self.expand($0) } }.value
             if found.isEmpty { items.append(Item(name: urls.first?.lastPathComponent ?? "Selection", url: urls.first ?? URL.homeDirectory, folder: [], state: .failed("No supported audio files were found."))) }
             let first = items.count
@@ -49,18 +57,43 @@ final class Importer {
                 do {
                     let r = try await Task.detached(priority: .userInitiated) { try await Self.ingest(it.url, folder: target, paths: paths, store: store, artwork: art) }.value
                     switch r { case .added(let id): items[i].state = .done(id); added.append(id); case .duplicate(let id): items[i].state = .duplicate(id) }
-                } catch { items[i].state = .failed(error.localizedDescription); let e = error as NSError; StartupLog.note("files: FAILED \(e.domain) \(e.code)") }
+                } catch {
+                    items[i].state = .failed(error.localizedDescription)
+                    let e = error as NSError; StartupLog.note("files: FAILED, \(it.url.pathExtension), \(error is Problem ? error.localizedDescription : "\(e.domain) \(e.code)")")
+                }
+                // The system's copy has done its job; keeping it would take the space twice.
+                if Self.isOurs(it.url, copies) { try? FileManager.default.removeItem(at: it.url) }
                 if i % 25 == 24 { await library.refresh() }
             }
             access.forEach { $0.stopAccessingSecurityScopedResource() }
-            // Files handed over by AirDrop and the share sheet arrive as private copies.
-            for u in urls where u.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: u) }
+            Self.discard(urls, copies)
             await library.refresh()
             running = false
             StartupLog.note("files: import ends, \(added.count) added, \(duplicates.count) already there, \(failures.count) failed, library has \(library.snapshot.songs.count)")
             enrich(added)
+            await showing.value
+            for _ in 0..<30 where !seen { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !running, !seen || !isPresented else { return }
+            if !seen { StartupLog.note("files: the import sheet could not be shown") }
+            isPresented = false; onUnseen?(summary, !failures.isEmpty)
         }
     }
+
+    /// The outcome in one line.
+    var summary: String {
+        let n = items.count { if case .done = $0.state { true } else { false } }
+        var s = ["\(Format.count(n, "song")) added"]
+        if !duplicates.isEmpty { s.append("\(duplicates.count) already in your library") }
+        if let f = failures.first, case .failed(let why) = f.state { s.append("\(failures.count) could not be added. \(f.name): \(why)") }
+        return s.joined(separator: ", ")
+    }
+
+    /// Whether a file was made for this app: a copy from the picker in the temporary folder, or something handed over by AirDrop or the share sheet.
+    nonisolated static func isOurs(_ u: URL, _ copies: Bool) -> Bool {
+        func inside(_ d: URL) -> Bool { u.resolvingSymlinksInPath().path.hasPrefix(d.resolvingSymlinksInPath().path + "/") }
+        return copies && inside(FileManager.default.temporaryDirectory) || inside(URL.documentsDirectory.appending(path: "Inbox", directoryHint: .isDirectory))
+    }
+    nonisolated static func discard(_ urls: [URL], _ copies: Bool) { for u in urls where isOurs(u, copies) { try? FileManager.default.removeItem(at: u) } }
 
     func cancel() { task?.cancel() }
 
@@ -117,6 +150,8 @@ final class Importer {
             }
             if !more { break }
         }
+        // On disk before the library is told about it.
+        try o.synchronize()
         return (sha.finalize().map { String(format: "%02x", $0) }.joined(), n)
     }
 
@@ -131,7 +166,9 @@ final class Importer {
             result = Result {
                 let size = Int64((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
                 guard size == 0 || Paths.freeSpace == 0 || Paths.freeSpace > size + 50_000_000 else { throw Problem("There isn’t enough free space for this file (\(Format.bytes(size))).") }
-                return try copy(u, to: work)
+                let c = try copy(u, to: work)
+                guard size == 0 || c.size == size else { throw Problem("Only part of the file arrived. Check the connection and try again.") }
+                return c
             }
         }
         if let failure { throw failure }

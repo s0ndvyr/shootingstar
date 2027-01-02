@@ -238,7 +238,7 @@ final class Player {
         engine.tick()
         clock = engine.position
         let m = engine.effect.chain.meters
-        if m.overs > 0 { clipped = true }
+        if m.overs > 0, !clipped { clipped = true }
         if case .at(let d) = sleep {
             let left = d.timeIntervalSinceNow
             if left <= 0 { sleep = .off; pause(); engine.level = 1; return }

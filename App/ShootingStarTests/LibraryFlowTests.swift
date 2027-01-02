@@ -40,6 +40,52 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertEqual(lib.snapshot.songs.first { $0.title == "One" }?.artist, "Artist")
     }
 
+    /// What the picker copied for the app goes once it is in the library; a file that belongs to somebody else never does.
+    func testCopiesAreClearedAndOriginalsKept() async throws {
+        let b = try Sandbox(), lib = try library(b), imp = Importer(library: lib), fm = FileManager.default
+        let box = fm.temporaryDirectory.appending(path: "handover-\(UUID().uuidString)", directoryHint: .isDirectory); try fm.createDirectory(at: box, withIntermediateDirectories: true); defer { try? fm.removeItem(at: box) }
+        let copy = box.appending(path: "Copy.mp3"), own = box.appending(path: "Own.flac"), bad = box.appending(path: "Broken.m4a")
+        for (n, u) in [("a.mp3", copy), ("a.flac", own), ("truncated.m4a", bad)] { try fm.copyItem(at: fixture(n), to: u) }
+        imp.add([copy, bad], copies: true); try await wait("copies") { !imp.running }
+        XCTAssertEqual(lib.snapshot.songs.count, 1); XCTAssertEqual(imp.failures.count, 1); XCTAssertFalse(fm.fileExists(atPath: copy.path)); XCTAssertFalse(fm.fileExists(atPath: bad.path))
+        imp.add([own]); try await wait("original") { !imp.running }
+        XCTAssertEqual(lib.snapshot.songs.count, 2); XCTAssertTrue(fm.fileExists(atPath: own.path), "Originals are only read")
+        XCTAssertFalse(Importer.isOurs(URL.documentsDirectory.appending(path: "Song.mp3"), true)); XCTAssertTrue(Importer.isOurs(URL.documentsDirectory.appending(path: "Inbox/Song.mp3"), false))
+    }
+
+    /// A failed import says why and leaves neither a record nor a file behind.
+    func testFailuresLeaveNothingBehind() async throws {
+        let b = try Sandbox(), lib = try library(b), imp = Importer(library: lib), fm = FileManager.default
+        let locked = b.paths.root.appending(path: "Locked.wav"); try fm.copyItem(at: b.write([noise(9_000), noise(9_000)]), to: locked); try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        let empty = b.paths.root.appending(path: "Empty.mp3"); try Data().write(to: empty)
+        var told: (String, Bool)?; imp.onUnseen = { told = ($0, $1) }
+        imp.add([URL(filePath: "/nowhere/Gone.mp3"), locked, empty, try fixture("truncated.m4a")]); try await wait("import") { !imp.running }
+        XCTAssertEqual(imp.failures.count, 4, "\(imp.items.map(\.state))")
+        for i in imp.failures { guard case .failed(let why) = i.state else { continue }; XCTAssertGreaterThan(why.count, 10, i.name) }
+        XCTAssertTrue(lib.snapshot.all.isEmpty); let names = try await lib.store.fileNames(); XCTAssertTrue(names.isEmpty)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: b.paths.media.path), []); XCTAssertEqual(try fm.contentsOfDirectory(atPath: b.paths.work.path), [])
+        // No sheet can appear in this test, so the outcome has to arrive another way.
+        try await wait("the outcome") { told != nil }; XCTAssertEqual(told?.1, true); XCTAssertTrue(told?.0.contains("4 could not be added") == true, told?.0 ?? "")
+    }
+
+    /// The same song twice in one selection, and again under another name, is stored once. Storage counts what is there.
+    func testDuplicatesAndStorage() async throws {
+        let b = try Sandbox(), lib = try library(b), imp = Importer(library: lib), again = b.paths.root.appending(path: "Another name.mp3"); try FileManager.default.copyItem(at: fixture("a.mp3"), to: again)
+        XCTAssertEqual(Paths.size(of: b.paths.media), 0)
+        imp.add([try fixture("a.mp3"), again, try fixture("a.flac")]); try await wait("import") { !imp.running }
+        XCTAssertEqual(lib.snapshot.songs.count, 2); XCTAssertEqual(imp.duplicates.count, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: b.paths.media.path).count, 2)
+        XCTAssertGreaterThanOrEqual(Paths.size(of: b.paths.media), lib.snapshot.songs.reduce(0) { $0 + $1.fileSize })
+        // A new start finds the same library.
+        let next = try library(b); await next.refresh(); XCTAssertEqual(Set(next.snapshot.songs.map(\.fileName)), Set(lib.snapshot.songs.map(\.fileName)))
+    }
+
+    /// The app was closed between storing the very first song and writing it into the library.
+    func testFirstSongSurvivesAnInterruptedImport() async throws {
+        let b = try Sandbox(), lib = try library(b); try FileManager.default.copyItem(at: fixture("a.mp3"), to: b.paths.media.appending(path: "\(UUID().uuidString).mp3"))
+        _ = await lib.recover(); XCTAssertEqual(lib.snapshot.songs.count, 1)
+    }
+
     func testCrashedRecordingIsRecovered() async throws {
         let b = try Sandbox(), lib = try library(b)
         // A take cut off mid-write has no final length in its header; CAF marks that as -1.

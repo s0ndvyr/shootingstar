@@ -202,7 +202,7 @@ struct StorageScreen: View {
                 }
             }
             if !app.library.missing.isEmpty { PanelView("Missing files", glyph: .info) { Text("\(Format.count(app.library.missing.count, "song")) can’t be found on disk. Import the files again to replace them.").voice(.body).inked() } }
-        }.task { await measure() }
+        }.task(id: app.library.revision) { await measure() }
         .confirmationDialog("Delete all separated stems?", isPresented: $asking, titleVisibility: .visible) { Button("Delete Stems", role: .destructive) { app.player.useStems(nil); app.stems.removeAll(); Task { await measure() } } } message: { Text("You can separate songs again at any time. It takes a few minutes each.") }
     }
     private func measure() async { let p = app.paths; sizes = await Task.detached { [p.media, p.artwork, p.database, p.stems, p.waveforms, p.thumbnails, p.work].map(Paths.size) }.value }

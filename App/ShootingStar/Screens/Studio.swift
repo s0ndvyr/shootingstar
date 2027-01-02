@@ -431,6 +431,12 @@ private struct StemsTab: View {
     }
 }
 
+private struct PlayedThumb: View {
+    let wave: Waveform?, player: Player
+    @Environment(\.onScreen) private var onScreen
+    var body: some View { WaveThumb(wave: wave, progress: onScreen && player.duration > 0 ? player.clock / player.duration : 0) }
+}
+
 private struct StemRow: View {
     let stem: Stem, url: URL?
     @Environment(AppModel.self) private var app
@@ -444,7 +450,7 @@ private struct StemRow: View {
                     GlyphButton(.mute, "Mute \(stem.title)", size: 40, active: l.muted) { var n = l; n.muted.toggle(); p.setStem(stem, n) }
                     GlyphButton(.solo, "Solo \(stem.title)", size: 40, active: l.solo) { var n = l; n.solo.toggle(); p.setStem(stem, n) }
                 }
-                WaveLoader(url: url) { WaveThumb(wave: $0, progress: p.duration > 0 ? p.clock / p.duration : 0) }.frame(height: 38)
+                WaveLoader(url: url) { PlayedThumb(wave: $0, player: p) }.frame(height: 38)
                 WorldSlider("Volume of \(stem.title)", Binding(get: { l.volume }, set: { var n = l; n.volume = $0; p.setStem(stem, n) }), in: 0...1.5, reset: 1, centre: 1, showsText: false)
             }.opacity(live ? 1 : 0.55).disabled(!live)
         }

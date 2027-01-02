@@ -26,7 +26,7 @@ struct ArtworkView: View {
         GeometryReader { g in
             ZStack {
                 if let s = w.frame.shadow, look != .row {
-                    shape.fill(s.color.color).blur(radius: s.radius * (look == .hero ? 0.8 : 0.35)).offset(x: s.x * (look == .hero ? 1 : 0.5), y: s.y * (look == .hero ? 1 : 0.5))
+                    Shade(figure: figure, color: s.color, sigma: s.radius * (look == .hero ? 0.8 : 0.35), x: s.x * (look == .hero ? 1 : 0.5), y: s.y * (look == .hero ? 1 : 0.5))
                 }
                 if border > 0 { shape.fill(w.frame.border.style) }
                 Group {

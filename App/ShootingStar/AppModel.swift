@@ -63,11 +63,11 @@ final class AppModel {
     var playerShown = false
     var sheet: Sheet?
     var notice: String?
-    var choosingFiles = false
     /// The list that "Choose Songs" adds to.
     var pickTarget: UUID?
     var studioTab = StudioTab.sound
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var launched = false
 
     init(paths: Paths = .live, defaults: UserDefaults = .standard) throws {
         self.paths = paths; self.defaults = defaults
@@ -81,6 +81,7 @@ final class AppModel {
         StartupLog.enter(.settings); settings = defaults.data(forKey: "settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()
         Haptics.enabled = settings.haptics
         library.onChange = { [weak player] in player?.libraryChanged() }
+        importer.onUnseen = { [weak self] text, failed in if failed { self?.library.problem = text } else { self?.say(text) } }
         player.isRecording = { [weak recorder] in recorder.map { $0.phase == .recording } ?? false }
         player.onInterrupt = { [weak recorder] in recorder?.interrupted() }
     }
@@ -90,7 +91,7 @@ final class AppModel {
     func launch() async {
         StartupLog.enter(.shown)
         StartupLog.enter(.songs); await library.refresh()
-        StartupLog.enter(.recovery); notice = await library.recover()
+        StartupLog.enter(.recovery); notice = await library.recover(); launched = true
         StartupLog.enter(.profile); await player.sound.load()
         StartupLog.enter(.session); await player.restore()
         StartupLog.enter(.running)
@@ -107,6 +108,20 @@ final class AppModel {
     var isCalm: Bool { settings.calm || UIAccessibility.isReduceMotionEnabled }
 
     func say(_ s: String) { notice = s }
+
+    /// A song opened from another app. It may be what started this one, so the library gets to finish its own repairs first.
+    func receive(_ u: URL) {
+        StartupLog.note("files: one handed over by another app")
+        Task { while !launched { try? await Task.sleep(for: .milliseconds(50)) }; importer.add([u]) }
+    }
+
+    /// Lets the listener choose songs or folders, which then go to the folder on screen.
+    func chooseFiles() {
+        let folder = currentFolder
+        FilePicker.choose(Importer.types, several: true) { [self] a in
+            switch a { case .files(let u): importer.add(u, into: folder, keepFolders: settings.keepFolders, copies: true); case .cancelled: break; case .silence: library.problem = FilePicker.silence }
+        }
+    }
 
     /// First problem reported by any part of the app.
     var problem: String? {

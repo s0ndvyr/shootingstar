@@ -130,10 +130,8 @@ final class Library {
         }
         let known = (try? await store.fileNames()) ?? []
         let onDisk = Set((try? FileManager.default.contentsOfDirectory(atPath: paths.media.path)) ?? [])
-        if !known.isEmpty || store.opening != .normal {
-            for f in onDisk.subtracting(known) where !f.hasPrefix(".") {
-                if (try? await Importer.adopt(orphan: f, paths: paths, store: store, artwork: artwork)) != nil { recovered += 1 }
-            }
+        for f in onDisk.subtracting(known) where !f.hasPrefix(".") {
+            if (try? await Importer.adopt(orphan: f, paths: paths, store: store, artwork: artwork)) != nil { recovered += 1 }
         }
         await refresh()
         missing = Set(snapshot.all.filter { !onDisk.contains($0.fileName) && !FileManager.default.fileExists(atPath: paths.media.appending(path: $0.fileName).path) }.map(\.id))

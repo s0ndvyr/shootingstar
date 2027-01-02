@@ -23,11 +23,7 @@ struct RootView: View {
         .preferredColorScheme(w.scheme).tint(w.palette.accent.color)
         .sheet(item: $app.sheet) { SheetView(sheet: $0).environment(\.world, w).environment(\.calm, calm).environment(app) }
         .sheet(isPresented: Bindable(app.importer).isPresented) { ImportSheet().environment(\.world, w).environment(\.calm, calm).environment(app) }
-        .fileImporter(isPresented: $app.choosingFiles, allowedContentTypes: Importer.types, allowsMultipleSelection: true) { r in
-            StartupLog.note("files: picker answered \((try? r.get().count).map { "\($0) chosen" } ?? "with an error")")
-            switch r { case .success(let u): app.importer.add(u, into: app.currentFolder, keepFolders: app.settings.keepFolders); case .failure(let e): app.library.problem = e.localizedDescription }
-        }
-        .onOpenURL { app.importer.add([$0]) }
+        .onOpenURL { app.receive($0) }
         .onChange(of: app.section) { visited.insert(app.section) }
         .onChange(of: phase) { if phase == .background { Task { await app.player.saveNow() } } }
         .animation(.easeInOut(duration: calm ? 0.2 : 0.8), value: w.id)
@@ -37,7 +33,7 @@ struct RootView: View {
         let pages = ZStack {
             ForEach(Section.allCases.filter { visited.contains($0) || $0 == app.section }) { s in
                 let on = s == app.section
-                SectionStack(section: s, active: on && !app.playerShown).modifier(EntranceModifier(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1)).opacity(on ? 1 : 0)
+                SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0)).modifier(EntranceModifier(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1)).opacity(on ? 1 : 0)
                     .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,6 +59,22 @@ extension AppModel {
     var currentFolder: UUID? {
         if case .container(let id) = path.last, library.snapshot.container(id)?.kind == .folder { return id }
         return nil
+    }
+}
+
+/// Keeps pages out of sight in the world they were last seen in until a change of world has played out, then lets them follow one by one.
+/// Otherwise every page visited so far is built anew in the very frame the transition starts.
+private struct HeldWorld: ViewModifier {
+    let visible: Bool, turn: Int
+    @Environment(\.world) private var w
+    @State private var held: World?
+    func body(content: Content) -> some View {
+        content.environment(\.world, visible ? w : held ?? w)
+            .onChange(of: visible) { held = w }
+            .task(id: w.id) {
+                if held != nil, !visible { try? await Task.sleep(for: .seconds(1 + 0.2 * Double(turn))) }
+                if !Task.isCancelled { held = w }
+            }
     }
 }
 
@@ -170,6 +182,16 @@ private struct NoticeView: View {
     }
 }
 
+/// How far the song has come. Apart from the mini player, because it changes five times a second.
+private struct PlayedLine: View {
+    let player: Player
+    @Environment(\.world) private var w
+    var body: some View {
+        let f = player.duration > 0 ? player.clock / player.duration : 0
+        GeometryReader { g in Capsule().fill(w.slider.fill.style).frame(width: max(2, g.size.width * f), height: 2.5) }.accessibilityHidden(true)
+    }
+}
+
 /// Always within reach while something is loaded.
 struct MiniPlayer: View {
     @Environment(AppModel.self) private var app
@@ -194,9 +216,7 @@ struct MiniPlayer: View {
                 let f = w.panel.figure
                 SurfaceView(f == .wave || f == .leaf ? .rounded(20) : { if case .rounded(let r) = f { return .rounded(min(r, 22)) }; if case .slant = f { return .slant(8) }; return f }(), w.panel.material)
             }
-            .overlay(alignment: .bottom) {
-                GeometryReader { g in Capsule().fill(w.slider.fill.style).frame(width: max(2, g.size.width * (p.duration > 0 ? p.clock / p.duration : 0)), height: 2.5) }.frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1).accessibilityHidden(true)
-            }
+            .overlay(alignment: .bottom) { PlayedLine(player: p).frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1) }
             .padding(.horizontal, 12)
             .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -24 { app.withWorldAnimation { app.playerShown = true } } })
         }

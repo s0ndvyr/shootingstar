@@ -9,7 +9,7 @@ struct LibraryScreen: View {
         let s = app.library.snapshot, h = app.library.shelves
         Page("Library", subtitle: s.songs.isEmpty ? nil : "\(Format.count(s.songs.count, "song")) · \(Format.long(s.songs.reduce(0) { $0 + $1.duration }))", actions: {
             GlyphButton(.search, "Search", size: 40) { app.open(.search) }
-            GlyphButton(.importFile, "Import music", size: 40) { app.choosingFiles = true }.accessibilityIdentifier("import")
+            GlyphButton(.importFile, "Import music", size: 40) { app.chooseFiles() }.accessibilityIdentifier("import")
         }) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                 tile("Songs", .song, s.songs.count, .songs); tile("Albums", .album, h.albums.count, .albums)
@@ -109,7 +109,7 @@ struct TracksScreen: View {
     var body: some View {
         let base = base
         Page(kind.title, subtitle: Format.count(shown.count, "song")) {
-            if base.isEmpty { EmptyState(kind == .recordings ? .mic : kind == .favorites ? .favorite : .song, "Nothing here yet", { switch kind { case .favorites: "Tap the heart on a song to keep it here."; case .recordings: "Takes from the recorder appear here."; default: "Import music to get started." } }(), action: kind == .favorites ? nil : kind == .recordings ? ("Open Recorder", { app.go(.record) }) : ("Import Music", { app.choosingFiles = true })) } else {
+            if base.isEmpty { EmptyState(kind == .recordings ? .mic : kind == .favorites ? .favorite : .song, "Nothing here yet", { switch kind { case .favorites: "Tap the heart on a song to keep it here."; case .recordings: "Takes from the recorder appear here."; default: "Import music to get started." } }(), action: kind == .favorites ? nil : kind == .recordings ? ("Open Recorder", { app.go(.record) }) : ("Import Music", { app.chooseFiles() })) } else {
                 ListTools(tracks: shown, sort: order, filter: $filter, source: base, selection: $selection)
                 SelectionBar(all: shown, selection: $selection)
                 if shown.isEmpty { Text("No songs match the filter.").voice(.body).inked(.soft) }
@@ -227,7 +227,7 @@ struct ContainerScreen: View {
         if let c = s.container(id) {
             let tracks = s.contents(of: c), inside = s.containers.filter { $0.parentID == id }, trail = s.path(to: id).dropLast()
             Page(c.kind.title, actions: {
-                if c.kind != .smart { GlyphButton(.add, "Add", size: 40) { if c.kind == .folder { app.choosingFiles = true } else { app.sheet = .addTo([]); app.pickTarget = c.id } } }
+                if c.kind != .smart { GlyphButton(.add, "Add", size: 40) { if c.kind == .folder { app.chooseFiles() } else { app.sheet = .addTo([]); app.pickTarget = c.id } } }
                 menu(c, tracks)
             }) {
                 if !trail.isEmpty {
@@ -236,7 +236,7 @@ struct ContainerScreen: View {
                 Banner(title: c.name, subtitle: c.details, artwork: c.artwork ?? tracks.lazy.compactMap(\.artwork).first, glyph: c.kind.glyph, tracks: tracks)
                 if !inside.isEmpty { CardGrid(cards: inside.map { Card($0, s) }) }
                 if tracks.isEmpty {
-                    if inside.isEmpty { EmptyState(c.kind.glyph, "Empty for now", c.kind == .smart ? "No songs match its rules." : c.kind == .folder ? "Import music here, or move songs in from anywhere with “Add to…”." : "Add songs from anywhere with “Add to…”.", action: c.kind == .folder ? ("Import Here", { app.choosingFiles = true }) : c.kind == .smart ? ("Edit Rules", { app.sheet = .smart(c.id) }) : ("Choose Songs", { app.pickTarget = c.id; app.sheet = .addTo([]) })) }
+                    if inside.isEmpty { EmptyState(c.kind.glyph, "Empty for now", c.kind == .smart ? "No songs match its rules." : c.kind == .folder ? "Import music here, or move songs in from anywhere with “Add to…”." : "Add songs from anywhere with “Add to…”.", action: c.kind == .folder ? ("Import Here", { app.chooseFiles() }) : c.kind == .smart ? ("Edit Rules", { app.sheet = .smart(c.id) }) : ("Choose Songs", { app.pickTarget = c.id; app.sheet = .addTo([]) })) }
                 } else {
                     ListTools(tracks: tracks, selection: $selection); SelectionBar(all: tracks, container: c, selection: $selection)
                     TrackList(tracks, in: c, selection: $selection)

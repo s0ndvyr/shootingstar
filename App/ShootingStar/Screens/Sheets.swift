@@ -118,16 +118,19 @@ private struct ArtPreview: View {
 private struct ArtPicker: View {
     @Binding var photo: PhotosPickerItem?
     let done: (Data) -> Void
-    @State private var files = false
     @Environment(AppModel.self) private var app
     var body: some View {
-        HStack { PhotosPicker(selection: $photo, matching: .images) { Text("Photos…").voice(.label).inked(.accent).frame(minHeight: 44).padding(.horizontal, 6) }; Button { files = true } label: { Text("Files…").voice(.label).inked(.accent).frame(minHeight: 44).padding(.horizontal, 6) } }
+        HStack { PhotosPicker(selection: $photo, matching: .images) { Text("Photos…").voice(.label).inked(.accent).frame(minHeight: 44).padding(.horizontal, 6) }; Button { choose() } label: { Text("Files…").voice(.label).inked(.accent).frame(minHeight: 44).padding(.horizontal, 6) } }
             .onChange(of: photo) { guard let p = photo else { return }; Task { if let d = try? await p.loadTransferable(type: Data.self), UIImage(data: d) != nil { done(d) } else { app.say("That picture can’t be opened") } } }
-            .fileImporter(isPresented: $files, allowedContentTypes: [.image]) { r in
-                guard case .success(let u) = r else { return }
-                let s = u.startAccessingSecurityScopedResource(); defer { if s { u.stopAccessingSecurityScopedResource() } }
-                if let d = try? Data(contentsOf: u), UIImage(data: d) != nil { done(d) } else { app.say("That picture can’t be opened") }
+    }
+    private func choose() {
+        FilePicker.choose([.image]) { a in
+            switch a {
+            case .files(let u): if let d = u.first.flatMap({ try? Data(contentsOf: $0) }), UIImage(data: d) != nil { done(d) } else { app.say("That picture can’t be opened") }; Importer.discard(u, true)
+            case .cancelled: break
+            case .silence: app.say(FilePicker.silence)
             }
+        }
     }
 }
 
@@ -456,5 +459,6 @@ struct ImportSheet: View {
             }.frame(minHeight: 48).accessibilityElement(children: .combine).modifier(RowSurface(index: n, count: i.items.count)) } }
             Text("Plays MP3, AAC, Apple Lossless, WAV, AIFF, FLAC and CAF. Files are copied exactly as they are.").voice(.caption).inked(.soft)
         }.background { SceneBackdrop().ignoresSafeArea() }.presentationDetents([.medium, .large]).preferredColorScheme(app.world.scheme)
+            .onAppear { i.seen = true }
     }
 }

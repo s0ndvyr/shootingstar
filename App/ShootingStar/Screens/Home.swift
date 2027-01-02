@@ -31,7 +31,7 @@ struct HomeScreen: View {
         Page(greeting, subtitle: app.library.snapshot.songs.isEmpty ? nil : Format.count(app.library.snapshot.songs.count, "song"), actions: {
             GlyphButton(.search, "Search", size: 40) { app.open(.search) }
             Menu {
-                Button { app.choosingFiles = true } label: { Label("Import Music", systemImage: "square.and.arrow.down") }
+                Button { app.chooseFiles() } label: { Label("Import Music", systemImage: "square.and.arrow.down") }
                 Button { app.go(.record) } label: { Label("New Recording", systemImage: "mic") }
                 Button { app.sheet = .create(.playlist, parent: nil, tracks: []) } label: { Label("New Playlist", systemImage: "music.note.list") }
                 Button { app.sheet = .create(.project, parent: nil, tracks: []) } label: { Label("New Project", systemImage: "shippingbox") }
@@ -41,7 +41,7 @@ struct HomeScreen: View {
             } label: { Icon(.more, size: 16).foregroundStyle(w.button.ink.color).frame(width: 40, height: 40).background { SurfaceView(w.button.figure, w.button.material) }.frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("More").accessibilityIdentifier("home-more")
         }) {
             if !app.library.loaded { ProgressView().frame(maxWidth: .infinity, minHeight: 200) } else if app.library.snapshot.songs.isEmpty {
-                EmptyState(.importFile, "Your music goes here", "Import songs, albums or whole folders from Files. Everything is copied to this iPhone and stays private.", action: ("Import Music", { app.choosingFiles = true }))
+                EmptyState(.importFile, "Your music goes here", "Import songs, albums or whole folders from Files. Everything is copied to this iPhone and stays private.", action: ("Import Music", { app.chooseFiles() }))
                 EmptyState(.mic, "Or make some", "Record an idea and it lands in your library.", action: ("Open Recorder", { app.go(.record) }))
             } else { layout(shelves) }
         }
@@ -87,7 +87,7 @@ struct HomeScreen: View {
     private func windows(_ s: [HomeShelf]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
-                desktop("Songs", .song) { app.open(.songs) }; desktop("Albums", .album) { app.open(.albums) }; desktop("Folders", .folder) { app.open(.containers(.folder)) }; desktop("Import", .importFile) { app.choosingFiles = true }
+                desktop("Songs", .song) { app.open(.songs) }; desktop("Albums", .album) { app.open(.albums) }; desktop("Folders", .folder) { app.open(.containers(.folder)) }; desktop("Import", .importFile) { app.chooseFiles() }
             }
             ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
                 PanelView(h.title, glyph: h.glyph) {
@@ -246,7 +246,7 @@ struct HomeScreen: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 8) { readout(app.library.snapshot.songs.count, "Songs"); readout(app.library.shelves.albums.count, "Albums"); readout(app.library.shelves.artists.count, "Artists") }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
-                        key("Songs", .song) { app.open(.songs) }; key("Shuffle", .shuffle) { app.player.play(app.library.snapshot.songs, shuffled: true) }; key("Folders", .folder) { app.open(.containers(.folder)) }; key("Import", .importFile) { app.choosingFiles = true }
+                        key("Songs", .song) { app.open(.songs) }; key("Shuffle", .shuffle) { app.player.play(app.library.snapshot.songs, shuffled: true) }; key("Folders", .folder) { app.open(.containers(.folder)) }; key("Import", .importFile) { app.chooseFiles() }
                     }
                 }
             }
