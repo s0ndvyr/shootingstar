@@ -120,7 +120,7 @@ final class WorldTests: XCTestCase {
     func testViewsCarryAReferenceToTheWorld() {
         XCTAssertEqual(MemoryLayout<World>.size, MemoryLayout<Int>.size)
         let w = World.named(.retroTech), l = w.lettered(ink: RGBA(0xd8fff0), accent: RGBA(0xb8ff5e))
-        XCTAssertNotEqual(l, w, "Other lettering has to be drawn"); XCTAssertEqual(l.id, w.id); XCTAssertEqual(l.palette.ink, RGBA(0xd8fff0)); XCTAssertEqual(l.palette.accent, RGBA(0xb8ff5e)); XCTAssertEqual(l.palette.panelInk, w.palette.panelInk); XCTAssertEqual(l.slider, w.slider)
+        XCTAssertNotEqual(l, w, "Other lettering has to be drawn"); XCTAssertEqual(l.id, w.id); XCTAssertEqual(l.covers, w.palette, "Songs keep their pictures"); XCTAssertEqual(l.palette.ink, RGBA(0xd8fff0)); XCTAssertEqual(l.palette.accent, RGBA(0xb8ff5e)); XCTAssertEqual(l.palette.panelInk, w.palette.panelInk); XCTAssertEqual(l.slider, w.slider)
         XCTAssertNotEqual(w.palette.ink, l.palette.ink, "The original is untouched")
     }
     func testPanelsLeaveRoomForContent() { for w in World.all + World.styles { XCTAssertTrue(w.panel.figure.isPanelSafe || w.panel.figure == .leaf, w.name) } }

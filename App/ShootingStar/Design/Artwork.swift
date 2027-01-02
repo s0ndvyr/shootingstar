@@ -34,7 +34,7 @@ struct ArtworkView: View {
                 }
                 if border > 0 { shape.fill(w.frame.border.style) }
                 Group {
-                    if let shown { Image(uiImage: shown).resizable().scaledToFill() } else if let name, without != name { w.palette.accent.mix(w.palette.second, 0.5).color } else { GeneratedCover(seed: seed, glyph: glyph, big: look != .row) }
+                    if let shown { Image(uiImage: shown).resizable().scaledToFill() } else if let name, without != name { w.covers.accent.mix(w.covers.second, 0.5).color } else { GeneratedCover(seed: seed, glyph: glyph, big: look != .row) }
                 }
                 .frame(width: max(0, g.size.width - border * 2), height: max(0, g.size.height - border * 2 - polaroid))
                 .clipShape(shape)
@@ -154,7 +154,7 @@ struct CoverDrawing: View {
     let seed: String, glyph: Glyph, big: Bool
     @Environment(\.world) private var w
     var body: some View {
-        let h = seed.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }, p = w.palette
+        let h = seed.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }, p = w.covers
         let mac = w.id == .macintosh
         GeometryReader { size in
             Canvas { c, s in

@@ -193,6 +193,8 @@ public final class World: Identifiable, Hashable, Sendable {
     public let id: WorldID
     /// Names everything that is drawn for this world. Differs from the id where one world comes in several colours.
     public let look: String
+    /// The colours of generated covers. They stay when only the lettering changes, so a song keeps its picture.
+    public let covers: Palette
     public let name: String, tagline: String, collection: WorldCollection
     public let dark: Bool
     public let palette: Palette
@@ -206,8 +208,8 @@ public final class World: Identifiable, Hashable, Sendable {
     public let visualizer: VisualizerKind, icons: IconStyle, motion: Motion
 
     init(id: WorldID, name: String, tagline: String, collection: WorldCollection, dark: Bool, palette: Palette, veil: RGBA, type: Typography, panel: Panel, button: Control, primary: Control, tile: Control,
-         frame: Frame, nav: Navigation, home: HomeLayout, card: CardLayout, row: RowStyle, player: PlayerLayout, slider: SliderStyle, wave: WaveStyle, eq: EQStyle, visualizer: VisualizerKind, icons: IconStyle, motion: Motion, look: String? = nil) {
-        self.id = id; self.look = look ?? id.rawValue; self.name = name; self.tagline = tagline; self.collection = collection; self.dark = dark; self.palette = palette; self.veil = veil; self.type = type
+         frame: Frame, nav: Navigation, home: HomeLayout, card: CardLayout, row: RowStyle, player: PlayerLayout, slider: SliderStyle, wave: WaveStyle, eq: EQStyle, visualizer: VisualizerKind, icons: IconStyle, motion: Motion, look: String? = nil, covers: Palette? = nil) {
+        self.id = id; self.look = look ?? id.rawValue; self.covers = covers ?? palette; self.name = name; self.tagline = tagline; self.collection = collection; self.dark = dark; self.palette = palette; self.veil = veil; self.type = type
         self.panel = panel; self.button = button; self.primary = primary; self.tile = tile; self.frame = frame; self.nav = nav; self.home = home; self.card = card; self.row = row
         self.player = player; self.slider = slider; self.wave = wave; self.eq = eq; self.visualizer = visualizer; self.icons = icons; self.motion = motion
     }
@@ -216,7 +218,7 @@ public final class World: Identifiable, Hashable, Sendable {
     public func lettered(ink: RGBA, accent: RGBA) -> World {
         var p = palette; p.ink = ink; p.accent = accent
         return World(id: id, name: name, tagline: tagline, collection: collection, dark: dark, palette: p, veil: veil, type: type, panel: panel, button: button, primary: primary, tile: tile, frame: frame, nav: nav,
-                     home: home, card: card, row: row, player: player, slider: slider, wave: wave, eq: eq, visualizer: visualizer, icons: icons, motion: motion, look: look)
+                     home: home, card: card, row: row, player: player, slider: slider, wave: wave, eq: eq, visualizer: visualizer, icons: icons, motion: motion, look: look, covers: covers)
     }
 
     public var scene: Scene { id.isStyle ? Scene.style(self) : Scene.of(id) }
