@@ -31,7 +31,7 @@ final class FlowTests: AppCase {
         see(id("mini-player"), 5); XCTAssertTrue(id("mini-player").label.contains("Night Bus")); id("mini-player").tap()
         let play = id("player-play"); see(play, 5); XCTAssertEqual(play.label, "Pause"); play.tap(); expect(play, "Play")
         // The demo songs last 24 seconds. On a slow machine one can end before this point, so go by the song that is paused now.
-        let order = ["Night Bus", "Paper Moons", "Pool Lights", "Small Gods"], now = order.firstIndex { app.staticTexts[$0].exists } ?? order.count
+        let order = ["Night Bus", "Paper Moons", "Pool Lights", "Small Gods", "Static Bloom", "Tidal", "Vacancy"], now = order.firstIndex { app.staticTexts[$0].exists } ?? order.count
         XCTAssertLessThan(now, order.count - 1, "A known song is on screen")
         app.buttons["Next"].firstMatch.tap(); see(app.staticTexts[order[min(now + 1, order.count - 1)]].firstMatch, 10, "The next song follows \(order[min(now, order.count - 1)])")
         app.buttons["Favorite"].firstMatch.tap(); see(app.buttons["Remove favorite"].firstMatch, 5)
@@ -68,6 +68,22 @@ final class FlowTests: AppCase {
     }
 
     func testEmptyLibraryOffersAWayIn() { launch("aurora", ["-empty", "1"], fresh: true); see(app.buttons["Import Music"].firstMatch, 30); shot("empty"); app.buttons["Import Music"].firstMatch.tap(); see(app.navigationBars.firstMatch, 10, "The file browser opens") }
+
+    /// A finger often rests for a moment. Every kind of button has to work then too, not only after a tap as short as a test makes it.
+    func testASlowTapIsStillATap() {
+        launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60); var lost: [String] = []
+        func press(_ e: XCUIElement, _ name: String, _ shows: XCUIElement) {
+            see(e, 15, name)
+            for t in [0.2, 0.4] { e.press(forDuration: t); if shows.waitForExistence(timeout: 8) { print("NOTE \(name) worked at \(t) s"); return }; lost.append("\(name) at \(t) s"); print("NOTE \(name) LOST at \(t) s") }
+            e.tap(); see(shows, 8, name)
+        }
+        press(app.buttons["Effects"].firstMatch, "chip", id("Compressor"))
+        press(id("nav-library"), "navigation", id("tile-Songs"))
+        press(id("tile-Songs"), "tile", app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ferris, '")).firstMatch)
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ferris, '")).firstMatch, "song", app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'mini-player' AND label CONTAINS 'Ferris'")).firstMatch)
+        press(id("mini-player"), "mini player", id("player-play"))
+        XCTAssertEqual(lost, [], "Presses that did nothing")
+    }
 
     func testStudioTabs() {
         launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60)
