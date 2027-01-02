@@ -113,7 +113,7 @@ private struct PlayingMark: View {
     var body: some View {
         ZStack {
             if !small { RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5)) }
-            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !active || calm || !onScreen)) { t in
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !active || calm || !onScreen || Lab.off.contains("mark"))) { t in
                 let s = t.date.timeIntervalSinceReferenceDate
                 HStack(alignment: .bottom, spacing: 2) { ForEach(0..<3, id: \.self) { i in Capsule().fill(small ? w.palette.accent.color : .white).frame(width: 3, height: small ? 4 + 6 * abs(sin(s * 3.1 + Double(i) * 1.3)) : 6 + 12 * abs(sin(s * 3.1 + Double(i) * 1.3))) } }.frame(height: small ? 10 : 18, alignment: .bottom)
             }

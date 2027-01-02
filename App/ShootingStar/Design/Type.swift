@@ -36,7 +36,7 @@ private struct VoiceModifier: ViewModifier {
         let f = voice.face(w.type), big = voice == .hero || voice == .clock
         content.font(f.font((size ?? voice.size) * (big ? min(unit, 1.35) : unit))).tracking(f.tracking * (voice == .hero ? 1 : 0.7))
             .textCase(f.letterCase == .upper ? .uppercase : f.letterCase == .lower ? .lowercase : nil)
-            .monospacedDigitIf(voice == .numeral || voice == .clock)
+            .monospacedDigitIf(voice == .numeral || voice == .clock).opacity(Lab.off.contains("text") ? 0 : 1)
     }
 }
 private extension View {

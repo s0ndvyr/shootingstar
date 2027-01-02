@@ -37,12 +37,12 @@ struct RootView: View {
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             // Content ends below the status bar and where the mini player and navigation begin, so nothing shows through them.
-            .mask {
+            .mask { if Lab.off.contains("mask") { Rectangle().ignoresSafeArea() } else {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 8)
                     Rectangle()
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 14)
-                }.ignoresSafeArea(edges: .horizontal)
+                }.ignoresSafeArea(edges: .horizontal) }
             }
         // One structure for every place the navigation can be in. With a branch for each, a change of world threw all pages away.
         let place = w.nav.place, below = place != .top && place != .leading && place != .trailing
@@ -197,7 +197,7 @@ struct MiniPlayer: View {
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     var body: some View {
-        if let t = app.player.current {
+        if !Lab.off.contains("mini"), let t = app.player.current {
             let p = app.player
             HStack(spacing: 10) {
                 Button { app.withWorldAnimation { app.playerShown = true } } label: {
@@ -216,7 +216,7 @@ struct MiniPlayer: View {
                 let f = w.panel.figure
                 SurfaceView(f == .wave || f == .leaf ? .rounded(20) : { if case .rounded(let r) = f { return .rounded(min(r, 22)) }; if case .slant = f { return .slant(8) }; return f }(), w.panel.material)
             }
-            .overlay(alignment: .bottom) { PlayedLine(player: p).frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1) }
+            .overlay(alignment: .bottom) { if !Lab.off.contains("mark") { PlayedLine(player: p).frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1) } }
             .padding(.horizontal, 12)
             .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -24 { app.withWorldAnimation { app.playerShown = true } } })
         }

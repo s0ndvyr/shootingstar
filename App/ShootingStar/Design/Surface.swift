@@ -47,7 +47,7 @@ struct SurfaceView: View {
 
     var body: some View {
         let shape = FigureShape(figure)
-        ZStack {
+        ZStack { if !Lab.off.contains("surface") {
             if let s = material.shadow, depth == 0 {
                 Shade(figure: figure, color: s.color, sigma: s.radius * 0.5, x: s.x, y: s.y, hollow: material.fill.average.a < 0.98)
             } else if let s = material.shadow {
@@ -56,12 +56,12 @@ struct SurfaceView: View {
                     .mask { Rectangle().padding(-80).overlay { if material.fill.average.a < 0.98 { shape.fill(.black).blendMode(.destinationOut) } }.compositingGroup() }
             }
             if opaque, material.fill.average.a > 0.02, material.fill.average.a < 0.99 { shape.fill(world.palette.backdrop.color) }
-            else if material.blur { shape.fill(.ultraThinMaterial).environment(\.colorScheme, world.scheme) }
+            else if material.blur, !Lab.off.contains("blur") { shape.fill(.ultraThinMaterial).environment(\.colorScheme, world.scheme) }
             shape.fill(material.fill.style)
             if let t = TextureTile.image(material.texture) { shape.fill(ImagePaint(image: t, scale: 0.5)) }
             gloss(shape)
             if let e = material.edge { shape.strokeBorder(e.style, lineWidth: material.edgeWidth) }
-            if depth > 0 { shape.fill(.black.opacity(0.12 * depth)) }
+            if depth > 0 { shape.fill(.black.opacity(0.12 * depth)) } }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

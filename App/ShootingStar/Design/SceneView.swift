@@ -12,9 +12,9 @@ struct SceneView: View {
     var body: some View {
         ZStack {
             SceneBase(world: world)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm || saving || phase != .active)) { t in
+            if !Lab.off.contains("live") { TimelineView(.animation(minimumInterval: Lab.off.contains("fast") ? 0.1 : 1.0 / 30, paused: calm || saving || phase != .active || Lab.off.contains("moving"))) { t in
                 Canvas(rendersAsynchronously: true) { c, s in c.play(world.scene.liveOps(s.width, s.height, time: calm ? 3 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))) }
-            }
+            } }
         }
         .ignoresSafeArea().accessibilityHidden(true).allowsHitTesting(false)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in saving = ProcessInfo.processInfo.isLowPowerModeEnabled }

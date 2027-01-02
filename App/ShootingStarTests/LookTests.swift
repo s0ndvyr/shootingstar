@@ -53,6 +53,24 @@ final class LookTests: XCTestCase {
         print("stem shadows: \(seen.count) compared, worst average difference \(worst.0) of 255, largest \(worst.1), in \(worst.2)")
     }
 
+    /// Covers of songs without artwork are painted once and shown as pictures. They must be the same pictures, in every world.
+    func testPaintedCoversMatchTheirDrawing() throws {
+        var worst = (0.0, ""), spent = 0.0, n = 0
+        for w in World.all { for (seed, side, big) in [("Night Bus", 138.0, true), ("Paper Moons", 46.0, false), ("Hours", 138.0, true), ("Ferris", 300.0, true)] {
+            let s = CGSize(width: side, height: side)
+            let a = try pixels(CoverDrawing(seed: seed, glyph: .song, big: big).environment(\.world, w), s); Pictures.clear()
+            let t = CACurrentMediaTime()
+            XCTAssertNotNil(Pictures.picture("x", 3, opaque: true) { CoverDrawing(seed: seed, glyph: .song, big: big).frame(width: side, height: side).environment(\.world, w) })
+            if side < 50 { spent += CACurrentMediaTime() - t; n += 1 }
+            let b = try pixels(GeneratedCover(seed: seed, glyph: .song, big: big).environment(\.world, w).environment(\.displayScale, 2), s); XCTAssertEqual(a.count, b.count)
+            var d = 0; for k in a.indices { d += abs(Int(a[k]) - Int(b[k])) }
+            let mean = Double(d) / (side * side * 16)
+            if mean > worst.0 { worst = (mean, "\(w.name) \(seed)") }
+            XCTAssertLessThan(mean, 2, "\(w.name) \(seed)")
+        } }
+        print("stem covers: worst average difference \(worst.0) of 255 in \(worst.1); a small one takes \(spent / Double(n) * 1000) ms")
+    }
+
     private func pixels<V: View>(_ v: V, _ s: CGSize) throws -> [UInt8] {
         let r = ImageRenderer(content: ZStack { Color(white: 0.6); v.frame(width: s.width, height: s.height) }.frame(width: s.width + 160, height: s.height + 160)); r.scale = 2
         let i = try XCTUnwrap(r.cgImage), w = i.width, h = i.height; var b = [UInt8](repeating: 0, count: w * h * 4)

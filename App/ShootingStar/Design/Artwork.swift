@@ -132,10 +132,29 @@ private struct OrnamentView: View {
 }
 
 /// Artwork for songs that have none: every title makes its own picture, in the world's colours.
-struct GeneratedCover: View, Equatable {
+struct GeneratedCover: View {
     let seed: String, glyph: Glyph, big: Bool
     @Environment(\.world) private var w
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.seed == b.seed && a.glyph == b.glyph && a.big == b.big }
+    @Environment(\.displayScale) private var scale
+    @Environment(\.dynamicTypeSize) private var type
+    private struct Key: Hashable { var seed: String, glyph: Glyph, big: Bool, world: WorldID, width, height, scale: Double, type: DynamicTypeSize }
+
+    var body: some View {
+        if Lab.off.contains("painted") { CoverDrawing(seed: seed, glyph: glyph, big: big) } else {
+        GeometryReader { g in
+            let s = CGSize(width: g.size.width.rounded(.up), height: g.size.height.rounded(.up))
+            if s.width > 0, s.height > 0, let i = Pictures.picture(Key(seed: seed, glyph: glyph, big: big, world: w.id, width: s.width, height: s.height, scale: scale, type: type), scale, opaque: true, {
+                CoverDrawing(seed: seed, glyph: glyph, big: big).frame(width: s.width, height: s.height).environment(\.world, w).environment(\.dynamicTypeSize, type)
+            }) { Image(uiImage: i).resizable() }
+        }
+        }
+    }
+}
+
+/// The drawing behind a generated cover.
+struct CoverDrawing: View {
+    let seed: String, glyph: Glyph, big: Bool
+    @Environment(\.world) private var w
     var body: some View {
         let h = seed.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }, p = w.palette
         let mac = w.id == .macintosh
