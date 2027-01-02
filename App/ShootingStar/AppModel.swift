@@ -71,14 +71,14 @@ final class AppModel {
 
     init(paths: Paths = .live, defaults: UserDefaults = .standard) throws {
         self.paths = paths; self.defaults = defaults
-        try paths.prepare()
-        artwork = ArtworkStore(paths: paths); analysis = Analysis(paths: paths)
-        library = try Library(paths: paths, artwork: artwork, analysis: analysis)
-        player = Player(library: library, session: session)
+        StartupLog.enter(.folders); try paths.prepare()
+        StartupLog.enter(.artwork); artwork = ArtworkStore(paths: paths); analysis = Analysis(paths: paths)
+        StartupLog.enter(.library); library = try Library(paths: paths, artwork: artwork, analysis: analysis)
+        StartupLog.enter(.sound); player = Player(library: library, session: session)
         importer = Importer(library: library)
-        recorder = Recorder(library: library, session: session)
-        stems = StemService(paths: paths)
-        settings = defaults.data(forKey: "settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()
+        StartupLog.enter(.recorder); recorder = Recorder(library: library, session: session)
+        StartupLog.enter(.stems); stems = StemService(paths: paths)
+        StartupLog.enter(.settings); settings = defaults.data(forKey: "settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()
         Haptics.enabled = settings.haptics
         library.onChange = { [weak player] in player?.libraryChanged() }
         player.isRecording = { [weak recorder] in recorder.map { $0.phase == .recording } ?? false }
@@ -88,10 +88,12 @@ final class AppModel {
     var world: World { World.named(settings.world) }
 
     func launch() async {
-        await library.refresh()
-        notice = await library.recover()
-        await player.sound.load()
-        await player.restore()
+        StartupLog.enter(.shown)
+        StartupLog.enter(.songs); await library.refresh()
+        StartupLog.enter(.recovery); notice = await library.recover()
+        StartupLog.enter(.profile); await player.sound.load()
+        StartupLog.enter(.session); await player.restore()
+        StartupLog.enter(.running)
     }
 
     // MARK: Moving around

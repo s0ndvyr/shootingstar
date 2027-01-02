@@ -76,9 +76,11 @@ jobs:
           echo "== Load"; grep -E "load average|ShootingStar" build/diag/load.txt | tail -60 || true
       - name: Collect pictures
         if: always()
-        run: |
-          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/raw || exit 0
+        run: &collect |
           mkdir -p build/shots
+          for R in build/*.xcresult build/launch/*.xcresult; do
+          [ -e "$R" ] || continue
+          rm -rf build/raw; xcrun xcresulttool export attachments --path "$R" --output-path build/raw || continue
           python3 - <<'P'
           import json, re, subprocess
           for t in json.load(open("build/raw/manifest.json")):
@@ -91,13 +93,15 @@ jobs:
                       raw = open("build/raw/" + a["exportedFileName"]).read()
                       open("build/shots/" + a["exportedFileName"], "w").write(raw)
                       d = json.loads(raw.split("\n", 1)[1]); im = d["usedImages"]
-                      print("CRASH", d.get("exception"), d.get("termination"), d.get("asi"), "launched", d.get("procLaunch"), "crashed", d.get("captureTime"))
+                      print("CRASH", d.get("exception"), d.get("termination"), d.get("asi"), (d.get("vmRegionInfo") or "")[:400], "launched", d.get("procLaunch"), "crashed", d.get("captureTime"))
                       def show(fs):
+                          print("CRASH  ", len(fs), "frames")
                           for f in fs[:45]: print("CRASH   ", im[f["imageIndex"]].get("name"), f.get("symbol", hex(f["imageOffset"])), f.get("sourceFile", ""), f.get("sourceLine", ""))
                       if d.get("lastExceptionBacktrace"): print("CRASH exception thrown at"); show(d["lastExceptionBacktrace"])
                       for i, t in enumerate(d["threads"]):
                           if t.get("triggered") or i == 0: print("CRASH thread", i, t.get("queue")); show(t["frames"])
           P
+          done
           ls build/shots | wc -l
       - uses: actions/upload-artifact@v4
         if: always()
@@ -105,6 +109,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "diagnostics-${{ strategy.job-index }}", path: build/diag, if-no-files-found: ignore }
+
+  launch:
+    name: Launch check (${{ matrix.stack }} stack)
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { stack: iPhone, bytes: "0xFC000" }
+          - { stack: simulator, bytes: "0x800000" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for release
+        run: |
+          xcrun simctl boot "iPhone 17" || true
+          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" CODE_SIGNING_ALLOWED=NO MAIN_STACK_SIZE=${{ matrix.bytes }} -derivedDataPath build/dd > build.log 2>&1 \
+            || { grep -E "error:|warning: .*stack" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+      - name: Open the app as a new owner would
+        run: bash Tools/ci/launch_check.sh "iPhone 17" build/dd build/launch
+      - name: Collect pictures
+        if: always()
+        run: *collect
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "launch-${{ matrix.stack }}", path: build/shots, if-no-files-found: ignore }
 
   ipa:
     name: Unsigned IPA
