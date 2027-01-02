@@ -32,7 +32,12 @@ final class LaunchTests: XCTestCase {
 
     func test3OpensWithSongsAndPlays() {
         app.launch(); see(id("nav-library"), 90); id("nav-library").tap(); see(id("tile-Songs")); id("tile-Songs").tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recovered song' OR label BEGINSWITH 'Launch Tone'")).firstMatch; see(row, 30, "Songs on disk are in the library"); row.tap()
+        // Home shows the same songs as cards, so wait for the one that can be touched here.
+        let songs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recovered song' OR label BEGINSWITH 'Launch Tone'")); see(songs.firstMatch, 30, "Songs on disk are in the library")
+        var row: XCUIElement?
+        for _ in 0..<15 where row == nil { row = songs.allElementsBoundByIndex.first { $0.isHittable }; if row == nil { Thread.sleep(forTimeInterval: 1) } }
+        guard let row else { return XCTFail("No song can be tapped") }
+        row.tap()
         see(id("mini-player"), 15, "Playing sets up the audio hardware"); stays(10); id("mini-player").tap(); see(id("player-play"), 20); shot("launch-player"); stays(5)
         app.terminate(); app.launch(); see(id("mini-player"), 60, "The last session comes back"); stays(10)
     }

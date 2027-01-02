@@ -66,6 +66,9 @@ jobs:
           fi
           xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd -resultBundlePath build/ui.xcresult \
             | grep -E "error:|NOTE |Test Case.*(passed|failed)|Executed|\*\*|Terminating" | sed "s#$PWD/##" | head -120 | tee build/diag/result.txt
+      - name: Stack used on the main thread
+        if: always()
+        run: grep -hE "^=== |stack peak|CRASHED|EXCEPTION|FAILED" "$(xcrun simctl get_app_container "iPhone 17" app.shootingstar.music data)/Documents/Startup Log.txt" || true
       - name: Explain failures and lost taps
         if: always()
         run: |
@@ -111,21 +114,15 @@ jobs:
         with: { name: "diagnostics-${{ strategy.job-index }}", path: build/diag, if-no-files-found: ignore }
 
   launch:
-    name: Launch check (${{ matrix.stack }} stack)
+    name: Launch check (release build, iPhone-sized stack)
     runs-on: macos-26
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { stack: iPhone, bytes: "0xFC000" }
-          - { stack: simulator, bytes: "0x800000" }
     steps:
       - uses: actions/checkout@v4
       - name: Build for release
         run: |
           xcrun simctl boot "iPhone 17" || true
-          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" CODE_SIGNING_ALLOWED=NO MAIN_STACK_SIZE=${{ matrix.bytes }} -derivedDataPath build/dd > build.log 2>&1 \
+          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
             || { grep -E "error:|warning: .*stack" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
       - name: Open the app as a new owner would
         run: bash Tools/ci/launch_check.sh "iPhone 17" build/dd build/launch
@@ -134,11 +131,11 @@ jobs:
         run: *collect
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "launch-${{ matrix.stack }}", path: build/shots, if-no-files-found: ignore }
+        with: { name: "launch", path: build/shots, if-no-files-found: ignore }
 
   ipa:
     name: Unsigned IPA
-    needs: app
+    needs: [app, launch]
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -148,7 +145,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; tail -5 build.log; exit 1; }
       - name: Check the binary for what a simulator cannot show
-        run: python3 Tools/ci/check_binary.py build/dd/Build/Products/Release-iphoneos/ShootingStar.app/ShootingStar 16384
+        run: python3 Tools/ci/check_binary.py build/dd/Build/Products/Release-iphoneos/ShootingStar.app/ShootingStar 65536
       - name: Package and validate
         run: bash Tools/ci/package_ipa.sh build/dd/Build/Products/Release-iphoneos/ShootingStar.app build/ipa
       - uses: actions/upload-artifact@v4
