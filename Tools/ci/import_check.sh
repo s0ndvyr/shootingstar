@@ -37,7 +37,7 @@ for T in ${4:-$(grep -oE "func test[0-9A-Za-z]+" App/ShootingStarUITests/ImportT
   if [ $FAILED = 1 ]; then
     xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "Cannot get URL for item" OR eventMessage CONTAINS "empty array of items" OR eventMessage CONTAINS "Failed to copy the imported" OR (subsystem == "com.apple.DocumentManager" AND messageType == error)' 2>/dev/null | cut -c1-400 | tail -12
   fi
-  grep "NOTE tapped" "$OUT/$T.log"
+  grep -E "NOTE (tapped|iOS)" "$OUT/$T.log"
   sed -n '/NOTE screen/,$p' "$OUT/$T.log" | grep -E "NavigationBar|TabBar|Cell,|Alert|Sheet|(Button|StaticText), .*label" | grep -vE "label: '(Songs|Albums|Singles|Artists|Folders|Projects|Playlists|Collections|Smart|Favorites)" | cut -c1-170 | tail -60
   [ $FAILED = 1 ] && [ "$T" = test1OneSong ] && { echo "Nothing can be picked here, so the other tests would only repeat this."; break; }
 done

@@ -1,3 +1,4 @@
+import OSLog
 import UIKit
 import UniformTypeIdentifiers
 
@@ -56,10 +57,32 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
             for _ in 0..<100 where !showing { try? await Task.sleep(for: .milliseconds(50)) }
         }
         StartupLog.note("files: picker \(showing ? "opened" : "could not be opened")")
+        let watch = Task { await refused() }
         while showing { try? await Task.sleep(for: .milliseconds(50)) }
+        watch.cancel()
+        if refusal { finish(.silence); return }
         // The answer normally comes before the picker has left the screen; give a slow one time.
         for _ in 0..<40 where !answered { try? await Task.sleep(for: .milliseconds(50)) }
         if !answered { finish(.silence) }
+    }
+
+    private var refusal = false
+    /// When iOS will not let the app have what was chosen, the picker keeps a spinner turning for ever and calls nobody. The only trace is a
+    /// line in this app's own log, so that is watched, and the picker closed.
+    private func refused() async {
+        let begin = Date.now
+        while showing, !answered, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            if await Self.handedOverNothing(since: begin), showing, !answered {
+                StartupLog.note("files: iOS refused the hand-over"); refusal = true
+                controller.dismiss(animated: true); return
+            }
+        }
+    }
+    nonisolated private static func handedOverNothing(since d: Date) async -> Bool {
+        guard let s = try? OSLogStore(scope: .currentProcessIdentifier),
+              let e = try? s.getEntries(at: s.position(date: d), matching: NSPredicate(format: "subsystem == 'com.apple.DocumentManager' AND composedMessage CONTAINS 'with an empty array of items'")) else { return false }
+        return e.contains { $0.date >= d }
     }
 
     /// Every hand-over is passed on, also one that comes late or in several parts: a chosen song must never be dropped here.
@@ -76,5 +99,5 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { finish(.cancelled) }
 
     static let silence = "Files closed without handing anything over. Try again, or hold the song in Files, tap Share and choose Shooting Star."
-    static let folderSilence = "Files would not hand over that folder, which can happen when an app was signed again. Choose Import Music instead, open the folder there, tap one song, then Select All and Open."
+    static let folderSilence = "Files would not hand over that folder. Try once more. If it happens again, which it can when an app was signed again, choose Import Music instead, open the folder there, tap one song, then Select All and Open."
 }

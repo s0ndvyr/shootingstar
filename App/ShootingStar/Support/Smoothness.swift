@@ -67,7 +67,8 @@ final class Smoothness: NSObject {
         for s in Section.allCases + [.home] { app.go(s); try? await Task.sleep(for: .seconds(0.9)) }
         memory.append(Self.footprint)
         for w in [before.0, .liminal] where worlds.contains(w) || w == before.0 {
-            app.settings.world = w; try? await Task.sleep(for: .seconds(1.6))
+            // Pages out of sight follow into a new world after a while. That work is counted here, not on the page opened next.
+            await measure("settle \(w.rawValue)", 5) { if w != app.settings.world { app.enter(w) } }
             await pages(w.rawValue)
         }
         for round in 1...2 {

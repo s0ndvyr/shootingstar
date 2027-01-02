@@ -6,7 +6,7 @@ for a in sys.argv[1:]:
     k, fs = a.split("=", 1); runs[k] = [json.load(open(f)) for f in fs.split(",")]
 def group(n):
     w = n.split()
-    return n if w[0] in ("scroll", "open", "close", "player") else " ".join(w[:1] + ([w[2]] if w[0] == "page" else []))
+    return n if w[0] in ("scroll", "open", "close", "player", "settle") else " ".join(w[:1] + ([w[2]] if w[0] == "page" else []))
 first = max((r for v in runs.values() for r in v), key=lambda r: len(r["phases"]))
 print(f"{first['device']}, {first['system']}, {first['hertz']} Hz, {first['songs']} songs")
 names = []

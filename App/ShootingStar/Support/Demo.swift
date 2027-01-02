@@ -61,6 +61,8 @@ enum Demo {
         }
         if argument("-measure") != nil {
             try? await Task.sleep(for: .seconds(3))
+            // Without this the music ends halfway on a slow build, whose player then looks cheap because it stands still.
+            m.player.repeatMode = .all
             StartupLog.note("measure: begins")
             let u = URL.documentsDirectory.appending(path: "Smoothness.json")
             _ = await Smoothness.run(m) { r in try? JSONEncoder().encode(r).write(to: u, options: .atomic) }

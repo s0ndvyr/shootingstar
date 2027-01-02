@@ -65,6 +65,13 @@ final class ImportTests: XCTestCase {
     func test5AWholeFolder() {
         app.launch(); see(id("nav-library"), 90); openPicker("Picker Folder", whole: true); Thread.sleep(forTimeInterval: 2); shot("import-folder")
         let b = app.buttons["Open"].firstMatch; see(b); XCTAssertTrue(b.isEnabled, "A folder can be chosen"); b.tap()
+        // Now and then iOS refuses to hand a folder over. Nothing may hang then: the app has to say so, and a second try, as it suggests, has to work.
+        let wrong = app.staticTexts["Something went wrong"].firstMatch, end = Date.now + 60
+        while !wrong.exists, !app.staticTexts["Import Finished"].firstMatch.exists, Date.now < end { Thread.sleep(forTimeInterval: 1) }
+        if wrong.exists {
+            print("NOTE iOS refused the folder and the app said so"); shot("import-folder-refused"); app.buttons["OK"].firstMatch.tap(); openPicker("Picker Folder", whole: true); Thread.sleep(forTimeInterval: 2)
+            see(b); b.tap()
+        }
         outcome(["1 song added", "1 file already in your library"], "import-folder-done"); id("nav-library").tap(); songs(10)
         see(app.buttons["tile-Folders"].firstMatch); XCTAssertEqual(app.buttons["tile-Folders"].firstMatch.label, "Folders, 2", "Its structure is kept")
     }
