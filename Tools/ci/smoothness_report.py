@@ -26,4 +26,4 @@ def stat(rs, n, key):
 print("per step: main-thread ms | whole app ms | main-thread ms per frame | frames/s | typical longest gap ms")
 for n in names:
     print(f"{n:30}" + "   ".join(f"{k}: " + " ".join(f"{stat(r, n, x):6.{1 if x == 'each' else 0}f}" for x in ("main", "process", "each", "fps", "worst")) for k, r in runs.items()))
-for k, r in runs.items(): print(k, "memory MB (start, after one round of worlds, after two):", [x["memory"] for x in r])
+for k, r in runs.items(): print(k, "memory MB (start, after one round of worlds, after two, highest):", [x["memory"] for x in r])

@@ -31,13 +31,30 @@ final class Smoothness: NSObject {
         return await s.run(worlds)
     }
 
+    /// One activity over and over, for a profiler to watch.
+    static func repeating(_ what: String, _ app: AppModel) async {
+        let s = Smoothness(app), l = CADisplayLink(target: s, selector: #selector(frame)); l.add(to: .main, forMode: .common); defer { l.invalidate() }
+        for p in Section.allCases + [.home] { app.go(p); try? await Task.sleep(for: .seconds(0.9)) }
+        StartupLog.note("repeat: \(what)")
+        if what == "scroll" { app.go(.library); app.open(.songs); try? await Task.sleep(for: .seconds(2)) }
+        while !Task.isCancelled {
+            switch what {
+            case "scroll": await s.scroll(what, 5)
+            case "pages": for p in [Section.library, .studio, .record, .worlds, .home] { app.go(p); try? await Task.sleep(for: .seconds(1)) }
+            default: for w in WorldID.allCases { app.enter(w); try? await Task.sleep(for: .seconds(1.5)) }
+            }
+        }
+    }
+
     @objc private func frame(_ l: CADisplayLink) { times.append(l.timestamp); step?(l.timestamp) }
 
     private static func clock(_ c: clockid_t) -> Double { var t = timespec(); clock_gettime(c, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
-    private static var footprint: Int {
+    private static var footprint: Int { info { $0.phys_footprint } }
+    private static var peak: Int { info { UInt64(max(0, $0.ledger_phys_footprint_peak)) } }
+    private static func info(_ f: (task_vm_info_data_t) -> UInt64) -> Int {
         var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let r = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }
-        return r == KERN_SUCCESS ? Int(i.phys_footprint >> 20) : 0
+        return r == KERN_SUCCESS ? Int(f(i) >> 20) : 0
     }
 
     private func measure(_ name: String, _ seconds: Double, _ body: () -> Void = {}) async {
@@ -75,6 +92,7 @@ final class Smoothness: NSObject {
             }
             memory.append(Self.footprint)
         }
+        memory.append(Self.peak)
         app.settings.world = before.0; app.stacks = before.2; app.section = before.1; app.playerShown = before.3
         return report
     }
