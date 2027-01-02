@@ -223,23 +223,6 @@ jobs:
         if: always()
         with: { name: "smoothness", path: build/smooth, if-no-files-found: ignore }
 
-  profile:
-    name: Profile
-    if: ${{ contains(github.event.head_commit.message, '[profile]') }}
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          xcrun simctl boot "iPhone 17" || true
-          xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" -derivedDataPath build/dd \
-            CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO > build.log 2>&1 \
-            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
-          bash Tools/ci/profile.sh "iPhone 17" build/dd/Build/Products/Debug-iphonesimulator/ShootingStar.app build/profile switch:- switch:hold switch:follow switch:visits switch:bars player:- pages:- pages:pace scroll:- scroll:pace switch:- switch:hold switch:follow pages:- pages:pace
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: profile, path: build/profile, if-no-files-found: ignore }
-
   ipa:
     name: Unsigned IPA
     needs: [app, launch, import]

@@ -59,7 +59,6 @@ enum Demo {
         case let t?: if let tab = StudioTab(rawValue: t) { m.section = .studio; m.studioTab = tab }
         case nil: break
         }
-        if let only = argument("-repeat") { await Smoothness.repeating(only, m) }
         if argument("-measure") != nil {
             try? await Task.sleep(for: .seconds(3))
             StartupLog.note("measure: begins")

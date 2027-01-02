@@ -20,7 +20,7 @@ struct RootView: View {
             NoticeView().zIndex(3)
         }
         .environment(\.world, w).environment(\.calm, calm)
-        .preferredColorScheme(Lab.off.contains("scheme") ? .dark : w.scheme).tint(w.palette.accent.color)
+        .preferredColorScheme(w.scheme).tint(w.palette.accent.color)
         .sheet(item: $app.sheet) { SheetView(sheet: $0).environment(\.world, w).environment(\.calm, calm).environment(app) }
         .sheet(isPresented: Bindable(app.importer).isPresented) { ImportSheet().environment(\.world, w).environment(\.calm, calm).environment(app) }
         .onOpenURL { app.receive($0) }
@@ -41,13 +41,13 @@ struct RootView: View {
         // One structure for every place the navigation can be in. With a branch for each, a change of world threw all pages away.
         let place = w.nav.place, below = place != .top && place != .leading && place != .trailing
         HStack(spacing: 0) {
-            VStack(spacing: 0) { if place == .leading, !Lab.off.contains("bars") { NavBar() } }.layoutPriority(1).zIndex(4)
+            VStack(spacing: 0) { if place == .leading { NavBar() } }.layoutPriority(1).zIndex(4)
             VStack(spacing: 0) {
-                VStack(spacing: 0) { if place == .top, !Lab.off.contains("bars") { NavBar() } }.layoutPriority(1).zIndex(5)
+                VStack(spacing: 0) { if place == .top { NavBar() } }.layoutPriority(1).zIndex(5)
                 pages
-                VStack(spacing: place == .floating ? 10 : 6) { if !Lab.off.contains("bars") { MiniPlayer(); if below { NavBar() } } }.layoutPriority(1).zIndex(4)
+                VStack(spacing: place == .floating ? 10 : 6) { MiniPlayer(); if below { NavBar() } }.layoutPriority(1).zIndex(4)
             }
-            VStack(spacing: 0) { if place == .trailing, !Lab.off.contains("bars") { NavBar() } }.layoutPriority(1).zIndex(4)
+            VStack(spacing: 0) { if place == .trailing { NavBar() } }.layoutPriority(1).zIndex(4)
         }
     }
 }
@@ -60,19 +60,6 @@ extension AppModel {
     }
 }
 
-/// Gives a page all the room there is, or the room it had until it is free to change. Navigation differs in size from world to world, and
-/// every page out of sight would be laid out again for it.
-private struct HeldSize: Layout {
-    let free: Bool
-    func makeCache(subviews: Subviews) -> CGSize? { nil }
-    func updateCache(_ c: inout CGSize?, subviews: Subviews) {}
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout CGSize?) -> CGSize { proposal.replacingUnspecifiedDimensions() }
-    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout CGSize?) {
-        if free || cache == nil { cache = b.size }
-        for s in subviews { s.place(at: b.origin, proposal: ProposedViewSize(cache ?? b.size)) }
-    }
-}
-
 /// Keeps pages out of sight in the world they were last seen in until a change of world has played out and nobody is touching the screen,
 /// then lets them follow one by one. Otherwise every page visited so far is built anew in the very frame the transition starts.
 private struct HeldWorld: ViewModifier {
@@ -82,13 +69,11 @@ private struct HeldWorld: ViewModifier {
     func body(content: Content) -> some View {
         let mine = visible ? w : held ?? w
         // What the system hands down for light and dark is set here too, or it would reach every page at once, and the visible one a second time.
-        HeldSize(free: mine.id == w.id || Lab.off.contains("hold")) { content }.environment(\.world, mine).environment(\.colorScheme, mine.scheme).tint(mine.palette.accent.color)
-            // A page in an old world will look different when it returns, so its drawings are let go.
-            .opacity(mine.id == w.id ? 1 : 0)
+        content.environment(\.world, mine).environment(\.colorScheme, mine.scheme).tint(mine.palette.accent.color)
             .onChange(of: visible) { held = w }
             .task(id: w.id) {
                 if held != nil, !visible { await Touches.calm(1.2 + 0.4 * Double(turn)) }
-                if !Task.isCancelled, !Lab.off.contains("follow") { held = w }
+                if !Task.isCancelled { held = w }
             }
     }
 }
@@ -212,7 +197,7 @@ struct MiniPlayer: View {
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     var body: some View {
-        if !Lab.off.contains("mini"), let t = app.player.current {
+        if let t = app.player.current {
             let p = app.player
             HStack(spacing: 10) {
                 Button { app.withWorldAnimation { app.playerShown = true } } label: {
@@ -231,7 +216,7 @@ struct MiniPlayer: View {
                 let f = w.panel.figure
                 SurfaceView(f == .wave || f == .leaf ? .rounded(20) : { if case .rounded(let r) = f { return .rounded(min(r, 22)) }; if case .slant = f { return .slant(8) }; return f }(), w.panel.material)
             }
-            .overlay(alignment: .bottom) { if !Lab.off.contains("mark") { PlayedLine(player: p).frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1) } }
+            .overlay(alignment: .bottom) { PlayedLine(player: p).frame(height: 2.5).padding(.horizontal, 20).padding(.bottom, 1) }
             .padding(.horizontal, 12)
             .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -24 { app.withWorldAnimation { app.playerShown = true } } })
         }

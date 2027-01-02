@@ -16,17 +16,6 @@ final class LookTests: XCTestCase {
         XCTAssertEqual(w.subviews.count, before); XCTAssertNil(Dissolve.cover)
     }
 
-    /// The scenery slows down only while pictures keep coming late, and recovers by itself.
-    func testSceneryStepsBackOnlyWhenTheAppFallsBehind() {
-        let p = Pace(); var t = 100.0, b = false
-        func go(_ n: Int, _ gap: Double) { for _ in 0..<n { t += gap; b = p.behind(t, now: b) } }
-        go(200, 1.0 / 30); XCTAssertFalse(b); go(1, 0.1); XCTAssertFalse(b, "One late picture is chance"); go(5, 1.0 / 30); XCTAssertFalse(b)
-        go(3, 0.1); XCTAssertTrue(b)
-        // From here on the pictures come as asked for: half as many while behind, all of them afterwards.
-        for _ in 0..<10 { go(1, b ? 1.0 / 15 : 1.0 / 30) }; XCTAssertTrue(b); for _ in 0..<30 { go(1, b ? 1.0 / 15 : 1.0 / 30) }; XCTAssertFalse(b, "Back to normal after a second")
-        go(1, 60); XCTAssertFalse(b, "Coming back from the background is not being slow")
-    }
-
     func testEveryTypefaceExists() {
         Fonts.register()
         for w in World.all { for f in [w.type.display, w.type.body, w.type.numeral] { if let n = f.family { XCTAssertFalse(UIFont.fontNames(forFamilyName: n).isEmpty && UIFont(name: n, size: 12) == nil, "\(w.name): \(n)") } } }

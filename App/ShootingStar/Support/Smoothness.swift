@@ -31,23 +31,6 @@ final class Smoothness: NSObject {
         return await s.run(worlds)
     }
 
-    /// One activity over and over, for a profiler to watch and to compare what each kind of drawing costs.
-    static func repeating(_ what: String, _ app: AppModel) async {
-        let s = Smoothness(app), l = CADisplayLink(target: s, selector: #selector(frame)); l.add(to: .main, forMode: .common); defer { l.invalidate() }
-        if !Lab.off.contains("visits") { for p in Section.allCases.filter({ !Lab.off.contains($0.rawValue) }) + [.home] { app.go(p); try? await Task.sleep(for: .seconds(0.9)) } }
-        StartupLog.note("repeat: \(what)")
-        switch what {
-        case "scroll": app.go(.library); app.open(.songs); try? await Task.sleep(for: .seconds(2)); for _ in 0..<3 { await s.scroll(what, 4) }
-        case "pages": for _ in 0..<3 { for p in [Section.library, .studio, .record, .worlds, .home] { await s.measure(what, 0.8) { app.go(p) } } }
-        case "player": for i in 0..<10 { await s.measure(what, 0.9) { app.withWorldAnimation { app.playerShown = i % 2 == 0 } } }
-        default: for w in WorldID.allCases { await s.measure(what, 1) { app.enter(w) } }
-        }
-        let p = s.phases, n = Double(p.count), t = p.reduce(0) { $0 + $1.seconds }
-        func middle(_ f: (Phase) -> Double) -> Double { p.map(f).sorted()[p.count / 2] }
-        StartupLog.note(String(format: "lab %@ without [%@]: main %.0f ms, app %.0f ms a step, %.1f frames/s, longest %.0f ms", what, Lab.off.sorted().joined(separator: ","), middle { $0.main }, middle { $0.process }, Double(p.reduce(0) { $0 + $1.frames }) / t, middle { $0.worst }))
-        _ = n
-    }
-
     @objc private func frame(_ l: CADisplayLink) { times.append(l.timestamp); step?(l.timestamp) }
 
     private static func clock(_ c: clockid_t) -> Double { var t = timespec(); clock_gettime(c, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }

@@ -94,17 +94,13 @@ struct TrackRow: View {
             }.buttonStyle(.plain)
             .accessibilityElement(children: .ignore).accessibilityLabel("\(track.title), \(track.displayArtist), \(Format.spoken(track.duration))\(track.isFavorite ? ", favorite" : "")\(gone ? ", file missing" : "")")
             .accessibilityAddTraits(selected == true || playing ? [.isButton, .isSelected] : .isButton)
-            if selected == nil, !Lab.off.contains("menu") {
+            if selected == nil {
                 Menu { TrackActions(tracks: [track], container: container) } label: { Icon(.more, size: 16).inked(.soft).frame(width: 34, height: 44).contentShape(Rectangle()) }.accessibilityLabel("Actions for \(track.title)")
             }
         }
         .frame(minHeight: 60)
-        .modifier(RowMenu(track: track, container: container, on: selected == nil))
+        .contextMenu { if selected == nil { TrackActions(tracks: [track], container: container) } }
     }
-}
-private struct RowMenu: ViewModifier {
-    let track: Track, container: Container?, on: Bool
-    func body(content: Content) -> some View { if Lab.off.contains("context") { content } else { content.contextMenu { if on { TrackActions(tracks: [track], container: container) } } } }
 }
 
 /// Three moving bars, or still ones while paused.
@@ -117,7 +113,7 @@ private struct PlayingMark: View {
     var body: some View {
         ZStack {
             if !small { RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5)) }
-            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !active || calm || !onScreen || Lab.off.contains("mark"))) { t in
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !active || calm || !onScreen)) { t in
                 let s = t.date.timeIntervalSinceReferenceDate
                 HStack(alignment: .bottom, spacing: 2) { ForEach(0..<3, id: \.self) { i in Capsule().fill(small ? w.palette.accent.color : .white).frame(width: 3, height: small ? 4 + 6 * abs(sin(s * 3.1 + Double(i) * 1.3)) : 6 + 12 * abs(sin(s * 3.1 + Double(i) * 1.3))) } }.frame(height: small ? 10 : 18, alignment: .bottom)
             }

@@ -13,7 +13,9 @@
 - Shadows are painted once and reused instead of being blurred live.
 - Textures, gloss, covers and frames are filled into their shape instead of being cut out with a mask.
 - The playing position redraws only the clock and the progress line, not the whole player.
-- After a change of world, pages out of sight follow once the transition is over.
+- Changing the world no longer throws away and rebuilds every page visited so far. Lists also stay where they were instead of jumping back to the top.
+- The old world dissolves into the new one as a picture, and pages out of sight follow one by one once nobody is touching the screen.
+- Generated covers are painted once and reused.
 - Home builds its shelves as they scroll into view.
 - ProMotion iPhones are allowed more than 60 frames per second.
 

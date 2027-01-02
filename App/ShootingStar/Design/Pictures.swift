@@ -25,6 +25,3 @@ enum Pictures {
     }
     static func clear() { made.removeAllObjects() }
 }
-
-// TEMPORARY: switches off one kind of drawing at a time to see what it costs.
-enum Lab { static let off = Set((UserDefaults.standard.string(forKey: "lab") ?? "").split(separator: ",").map(String.init)) }
