@@ -92,6 +92,13 @@ final class WorldTests: XCTestCase {
         } }
     }
 
+    /// Every view holds the current world. When it held 3.3 KB instead of a reference, the first screen ran out of stack on iPhones.
+    func testViewsCarryAReferenceToTheWorld() {
+        XCTAssertEqual(MemoryLayout<World>.size, MemoryLayout<Int>.size)
+        let w = World.named(.retroTech), l = w.lettered(ink: RGBA(0xd8fff0), accent: RGBA(0xb8ff5e))
+        XCTAssertEqual(l, w); XCTAssertEqual(l.palette.ink, RGBA(0xd8fff0)); XCTAssertEqual(l.palette.accent, RGBA(0xb8ff5e)); XCTAssertEqual(l.palette.panelInk, w.palette.panelInk); XCTAssertEqual(l.slider, w.slider)
+        XCTAssertNotEqual(w.palette.ink, l.palette.ink, "The original is untouched")
+    }
     func testPanelsLeaveRoomForContent() { for w in World.all { XCTAssertTrue(w.panel.figure.isPanelSafe || w.panel.figure == .leaf, w.name) } }
 
     func testPixelGlyphsAreSquare() { for g in Glyph.allCases { if let p = g.pixels { XCTAssertEqual(p.count, 13, "\(g)"); XCTAssertTrue(p.allSatisfy { $0.count == 13 }, "\(g)") } } }

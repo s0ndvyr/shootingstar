@@ -258,7 +258,7 @@ struct HomeScreen: View {
         }
     }
     /// The same world with light lettering, for its dark screens.
-    private var lit: World { var l = w; l.palette.ink = RGBA(0xd8fff0); l.palette.accent = RGBA(0xb8ff5e); return l }
+    private var lit: World { w.lettered(ink: RGBA(0xd8fff0), accent: RGBA(0xb8ff5e)) }
     private func readout(_ n: Int, _ t: String) -> some View {
         VStack(spacing: 0) { Text(String(format: "%04d", n)).voice(.numeral, size: 24).foregroundStyle(RGBA(w.id == .retroTech ? 0xb8ff5e : 0x7df4ff).color).lineLimit(1).minimumScaleFactor(0.6); Text(t).voice(.caption, size: 10).foregroundStyle(RGBA(0xc9e4ea).color) }
             .frame(maxWidth: .infinity).padding(.vertical, 8).background { FigureShape(.chamfer(7)).fill(RGBA(0x0c1c26).color).overlay { FigureShape(.chamfer(7)).strokeBorder(.white.opacity(0.5), lineWidth: 1) } }.accessibilityElement(children: .ignore).accessibilityLabel("\(n) \(t)")

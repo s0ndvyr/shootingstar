@@ -16,8 +16,8 @@ final class EffectUnit: AUAudioUnit {
 
     /// Storage the render block may use when the host passes no buffers of its own.
     private final class Scratch: @unchecked Sendable {
-        var channels: [UnsafeMutablePointer<Float>] = []
-        func allocate(_ n: Int) { free(); channels = (0..<2).map { _ in let p = UnsafeMutablePointer<Float>.allocate(capacity: n); p.initialize(repeating: 0, count: n); return p } }
+        var channels: [UnsafeMutablePointer<Float>] = [], capacity = 0
+        func allocate(_ n: Int) { free(); capacity = n; channels = (0..<2).map { _ in let p = UnsafeMutablePointer<Float>.allocate(capacity: n); p.initialize(repeating: 0, count: n); return p } }
         func free() { channels.forEach { $0.deallocate() }; channels = [] }
         deinit { free() }
     }
@@ -54,7 +54,7 @@ final class EffectUnit: AUAudioUnit {
             let list = UnsafeMutableAudioBufferListPointer(output)
             guard list.count == 2, scratch.channels.count == 2 else { return kAudioUnitErr_FormatNotSupported }
             for i in 0..<2 {
-                if list[i].mData == nil { list[i].mData = UnsafeMutableRawPointer(scratch.channels[i]) }
+                if list[i].mData == nil { guard Int(frames) <= scratch.capacity else { return kAudioUnitErr_TooManyFramesToProcess }; list[i].mData = UnsafeMutableRawPointer(scratch.channels[i]) }
                 list[i].mDataByteSize = frames * 4
             }
             var flags = AudioUnitRenderActionFlags()

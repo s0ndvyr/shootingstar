@@ -166,22 +166,39 @@ public enum WorldCollection: String, Codable, CaseIterable, Sendable {
     case classic = "Classic Collection", natural = "Natural Worlds", retro = "Digital Nostalgia", fantasy = "Fantasy, Art & Surrealism"
 }
 
-public struct World: Identifiable, Hashable, Sendable {
-    public var id: WorldID
-    public var name: String, tagline: String, collection: WorldCollection
-    public var dark: Bool
-    public var palette: Palette
+/// A world is shared, never copied. Every view keeps the current one, and SwiftUI passes views around by value, several deep.
+/// As a structure this took 3.3 KB in each of them, which needed more stack than an iPhone gives its main thread (1 MB) and
+/// ended the app on its first screen. A simulator has 8 MB and never noticed. Keep this a class.
+public final class World: Identifiable, Hashable, Sendable {
+    public let id: WorldID
+    public let name: String, tagline: String, collection: WorldCollection
+    public let dark: Bool
+    public let palette: Palette
     /// Calms the scene behind dense content.
-    public var veil: RGBA
-    public var type: Typography
-    public var panel: Panel, button: Control, primary: Control, tile: Control
-    public var frame: Frame, nav: Navigation
-    public var home: HomeLayout, card: CardLayout, row: RowStyle
-    public var player: PlayerLayout, slider: SliderStyle, wave: WaveStyle, eq: EQStyle
-    public var visualizer: VisualizerKind, icons: IconStyle, motion: Motion
+    public let veil: RGBA
+    public let type: Typography
+    public let panel: Panel, button: Control, primary: Control, tile: Control
+    public let frame: Frame, nav: Navigation
+    public let home: HomeLayout, card: CardLayout, row: RowStyle
+    public let player: PlayerLayout, slider: SliderStyle, wave: WaveStyle, eq: EQStyle
+    public let visualizer: VisualizerKind, icons: IconStyle, motion: Motion
+
+    init(id: WorldID, name: String, tagline: String, collection: WorldCollection, dark: Bool, palette: Palette, veil: RGBA, type: Typography, panel: Panel, button: Control, primary: Control, tile: Control,
+         frame: Frame, nav: Navigation, home: HomeLayout, card: CardLayout, row: RowStyle, player: PlayerLayout, slider: SliderStyle, wave: WaveStyle, eq: EQStyle, visualizer: VisualizerKind, icons: IconStyle, motion: Motion) {
+        self.id = id; self.name = name; self.tagline = tagline; self.collection = collection; self.dark = dark; self.palette = palette; self.veil = veil; self.type = type
+        self.panel = panel; self.button = button; self.primary = primary; self.tile = tile; self.frame = frame; self.nav = nav; self.home = home; self.card = card; self.row = row
+        self.player = player; self.slider = slider; self.wave = wave; self.eq = eq; self.visualizer = visualizer; self.icons = icons; self.motion = motion
+    }
+
+    /// The same world with other lettering on its scene.
+    public func lettered(ink: RGBA, accent: RGBA) -> World {
+        var p = palette; p.ink = ink; p.accent = accent
+        return World(id: id, name: name, tagline: tagline, collection: collection, dark: dark, palette: p, veil: veil, type: type, panel: panel, button: button, primary: primary, tile: tile, frame: frame, nav: nav,
+                     home: home, card: card, row: row, player: player, slider: slider, wave: wave, eq: eq, visualizer: visualizer, icons: icons, motion: motion)
+    }
 
     public var scene: Scene { Scene.of(id) }
 
-    public static func == (a: World, b: World) -> Bool { a.id == b.id }
+    public static func == (a: World, b: World) -> Bool { a === b || a.id == b.id }
     public func hash(into h: inout Hasher) { h.combine(id) }
 }
