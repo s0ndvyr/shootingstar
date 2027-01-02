@@ -145,13 +145,13 @@ jobs:
       matrix:
         include:
           - { what: "new, unsigned", ref: "", sign: "CODE_SIGNING_ALLOWED=NO" }
-          - { what: "old, signed", ref: ac69b22e, sign: "CODE_SIGN_IDENTITY=-" }
+          - { what: "old, signed", ref: ac69b22982ba42e172e6f08442b2693440b87741, sign: "CODE_SIGN_IDENTITY=-" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Build for release
         run: |
-          if [ -n "${{ matrix.ref }}" ]; then git checkout -q ${{ matrix.ref }} -- App Packages; fi
+          if [ -n "${{ matrix.ref }}" ]; then rm -rf App Packages; git checkout -q ${{ matrix.ref }} -- App Packages; fi
           xcrun simctl boot "iPhone 17" || true
           xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" ${{ matrix.sign }} -derivedDataPath build/dd > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
@@ -177,7 +177,7 @@ jobs:
     timeout-minutes: 90
     env:
       # What the current build is compared with.
-      BASE: ac69b22e
+      BASE: ac69b22982ba42e172e6f08442b2693440b87741
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
