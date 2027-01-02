@@ -12,6 +12,18 @@
 | Visual review | All 24 worlds reviewed in CI pictures on a simulator |
 | Physical iPhone | Not tested |
 
+## Importing in 1.0.1 (2)
+
+**What happened on the iPhone.** Choosing a song and pressing Open closed the picker, and nothing else happened.
+
+**Most likely cause, not proven.** 1.0.1 asked Files to open the original in place. Files then hands the app a permission that is tied to the identity it was signed with. When an app is signed again under another identifier, that hand-over can fail, and the picker closes without telling the app. Other re-signed apps report the same ([FilePickerFixer](https://github.com/VoidyWay/FilePickerFixer), [iDroidmony](https://github.com/ZONGRUICHD-Rd/iDroidmony/commit/21fc1af15a4637cbf4325f7c2a19af840623d1e0), [LiveTake](https://github.com/KSLengYu/LiveTake)). The simulator does not check this, so it cannot show the fault: opening a folder in place works there.
+
+**Found on the way.** Problems were reported in a sheet that was asked for while the picker was still closing, so they could be lost. Opening the picker could fail on a busy system, and an answer that came late was dropped.
+
+**What changed.** Files now delivers a copy, which needs no such permission. Every answer is used, however late or in however many parts, and a picker that closes without one leads to a message. A song counts as added only when its file is stored whole and its record is saved. Audio is copied as it is, never converted.
+
+**Folders** cannot be delivered as a copy, so *Import Folder* still opens them in place. If that fails on a re-signed app, it says so; choosing the songs themselves is the way around it. Signing with a provisioning profile for the app's own bundle identifier avoids the fault altogether.
+
 ## The launch crash in 1.0.0 (1)
 
 **Cause.** The main thread ran out of stack while drawing the first screen. A `World`, the description of a theme, was a 3.3 KB structure, and every view held a full copy. SwiftUI passes views by value through many nested calls, so 202 functions reserved 16 KB or more each, up to 205 KB. An iPhone's main thread has about 1 MB of stack; a simulator's has 8 MB, and CI had never opened a release build, only packaged it.
