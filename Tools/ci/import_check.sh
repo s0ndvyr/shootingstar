@@ -31,8 +31,8 @@ xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatu
 for i in $(seq 1 60); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 8 ] && break; sleep 5; done; echo "Load is $L after $((i * 5)) s"
 for T in ${4:-$(grep -oE "func test[0-9A-Za-z]+" App/ShootingStarUITests/ImportTests.swift | cut -c6-)}; do
   echo "== $T"
-  xcodebuild test-without-building -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "platform=iOS Simulator,id=$UDID" -only-testing:"ShootingStarUITests/ImportTests/$T" \
-    CODE_SIGNING_ALLOWED=NO -derivedDataPath "$DD" -resultBundlePath "$OUT/$T.xcresult" > "$OUT/$T.log" 2>&1 || FAILED=1
+  xcodebuild test-without-building -xctestrun "$(ls "$DD"/Build/Products/*.xctestrun | head -1)" -destination "platform=iOS Simulator,id=$UDID" -only-testing:"ShootingStarUITests/ImportTests/$T" \
+    -derivedDataPath "$DD" -resultBundlePath "$OUT/$T.xcresult" > "$OUT/$T.log" 2>&1 || FAILED=1
   grep -E "error:|Test Case.*(passed|failed)|Terminating" "$OUT/$T.log" | sed "s#$PWD/##" | cut -c1-600 | head -20
   if [ $FAILED = 1 ]; then
     xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "Cannot get URL for item" OR eventMessage CONTAINS "empty array of items" OR eventMessage CONTAINS "Failed to copy the imported" OR (subsystem == "com.apple.DocumentManager" AND messageType == error)' 2>/dev/null | cut -c1-400 | tail -12

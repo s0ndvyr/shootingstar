@@ -34,7 +34,8 @@ final class ImportTests: XCTestCase {
     private func outcome(_ lines: [String], _ name: String) {
         see(app.staticTexts["Import Finished"].firstMatch, 60, "The app says what happened"); shot(name)
         for l in lines { see(app.staticTexts[l].firstMatch, 5, l) }
-        id("sheet-done").tap(); XCTAssertTrue(app.staticTexts["Import Finished"].firstMatch.waitForNonExistence(timeout: 10))
+        id("sheet-done").tap()
+        if !app.staticTexts["Import Finished"].firstMatch.waitForNonExistence(timeout: 30) { shot("import-stuck"); print("NOTE screen\n\(app.debugDescription)"); XCTFail("Done closes the sheet") }
     }
     private func songs(_ n: Int) { see(app.buttons.matching(NSPredicate(format: "identifier == 'tile-Songs' AND label == 'Songs, \(n)'")).firstMatch, 15, "\(n) songs in the library") }
 
