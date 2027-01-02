@@ -29,10 +29,53 @@ final class ImportTests: XCTestCase {
         shot("import-chosen"); let b = app.buttons["Open"].firstMatch; see(b); b.tap()
     }
 
+    /// The app's own account of what happened, then back to the library.
+    private func outcome(_ lines: [String], _ name: String) {
+        see(app.staticTexts["Import Finished"].firstMatch, 60, "The app says what happened"); shot(name)
+        for l in lines { see(app.staticTexts[l].firstMatch, 5, l) }
+        id("sheet-done").tap(); XCTAssertTrue(app.staticTexts["Import Finished"].firstMatch.waitForNonExistence(timeout: 10))
+    }
+    private func songs(_ n: Int) { see(app.buttons.matching(NSPredicate(format: "identifier == 'tile-Songs' AND label == 'Songs, \(n)'")).firstMatch, 15, "\(n) songs in the library") }
+
     func test1OneSong() {
         app.launch(); see(id("nav-library"), 90); openPicker(); open(["Picker One"])
-        Thread.sleep(forTimeInterval: 2); shot("import-after-2s")
-        see(app.staticTexts["Import Finished"].firstMatch, 30, "The app says what happened"); shot("import-finished")
-        see(app.staticTexts["1 song added"].firstMatch, 5)
+        outcome(["1 song added"], "import-one"); songs(1)
+        id("tile-Songs").tap(); let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Picker One' AND label CONTAINS '20 seconds'")).firstMatch; see(row, 15); row.tap()
+        see(id("mini-player"), 15, "The imported song plays"); XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 10)); shot("import-playing")
+    }
+
+    func test2EveryFormatAtOnceAndABrokenFile() {
+        app.launch(); see(id("nav-library"), 90); openPicker(); open(["Picker mp3", "Picker flac", "Picker aac", "Picker alac", "Picker caf", "Picker raw", "Picker broken"])
+        outcome(["6 songs added", "1 file could not be added"], "import-many"); songs(7)
+    }
+
+    func test3SongsStayAndAreNotAddedTwice() {
+        for _ in 0..<2 { app.launch(); see(id("nav-library"), 90); id("nav-library").tap(); songs(7); app.terminate() }
+        app.launch(); see(id("nav-library"), 90); openPicker(); open(["Picker One", "Picker Two"])
+        outcome(["1 song added", "1 file already in your library"], "import-again"); songs(8)
+    }
+
+    func test4FromAnotherFolder() {
+        app.launch(); see(id("nav-library"), 90); openPicker("Picker Folder"); open(["Deep A"]); outcome(["1 song added"], "import-deep"); songs(9)
+    }
+
+    /// With a folder open and nothing chosen in it, "Open" takes the whole folder.
+    func test5AWholeFolder() {
+        app.launch(); see(id("nav-library"), 90); openPicker("Picker Folder"); see(file("Deep A"), 10); shot("import-folder")
+        let b = app.buttons["Open"].firstMatch; see(b); XCTAssertTrue(b.isEnabled, "A folder can be chosen"); b.tap()
+        outcome(["1 song added", "1 file already in your library"], "import-folder-done"); songs(10)
+        see(app.buttons["tile-Folders"].firstMatch); XCTAssertEqual(app.buttons["tile-Folders"].firstMatch.label, "Folders, 2", "Its structure is kept")
+    }
+
+    func test6CancellingChangesNothing() {
+        app.launch(); see(id("nav-library"), 90); openPicker(); app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close'}")).firstMatch.tap()
+        Thread.sleep(forTimeInterval: 4); XCTAssertFalse(app.staticTexts["Import Finished"].exists); XCTAssertFalse(app.staticTexts["Something went wrong"].exists); songs(10)
+    }
+
+    func test7StorageCountsTheMusic() {
+        app.launch(); see(id("nav-library"), 90); id("nav-library").tap(); let link = app.buttons["Storage"].firstMatch
+        for _ in 0..<5 where !link.exists || !link.isHittable { app.swipeUp() }
+        link.tap(); let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Music, '")).firstMatch; see(row, 15); shot("import-storage")
+        XCTAssertTrue(row.label.contains("MB"), "About 7 MB were imported, the page says: \(row.label)")
     }
 }

@@ -197,7 +197,7 @@ struct StorageScreen: View {
             PanelView("Free up space", glyph: .trash) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Waveforms, thumbnails and temporary files are made again when needed. Your music is never touched.").voice(.caption).inked(.soft)
-                    TextButton("Clear Caches", wide: true) { Task { await app.analysis.clear(); app.artwork.clearCache(); try? FileManager.default.removeItem(at: app.paths.work); try? app.paths.prepare(); await measure(); app.say("Caches cleared") } }
+                    TextButton("Clear Caches", wide: true) { if app.importer.running { app.say("Wait until the import has finished"); return }; Task { await app.analysis.clear(); app.artwork.clearCache(); try? FileManager.default.removeItem(at: app.paths.work); try? app.paths.prepare(); await measure(); app.say("Caches cleared") } }
                     TextButton("Delete All Separated Stems…", wide: true) { asking = true }
                 }
             }
