@@ -19,7 +19,7 @@
 3. **One chain for listening and exporting.** `Renderer` runs the same `DSPChain` in `AVAudioEngine`'s offline mode. A test compares both.
 4. **Worlds are data.** A `World` value describes colours, materials, shapes, type, scenery, navigation, layouts, controls and motion. Views interpret it. The audio side does not import `StarThemes`.
 5. **Nothing heavy on the main thread.** Import, hashing, waveform analysis, sorting, duplicate search, thumbnails, rendering and separation run elsewhere.
-6. **Files arrive as copies.** `FilePicker` asks for copies, because permission to read a file in place depends on how the app was signed. Every choice ends in a result or a reason.
+6. **Files arrive as copies.** `FilePicker` asks for copies, because opening in place depends on the app's identifier matching its signature. Only folders, which cannot be copied, open in place. Every choice ends in a result or a reason.
 
 ## Playback
 

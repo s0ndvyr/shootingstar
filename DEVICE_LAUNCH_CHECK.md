@@ -26,7 +26,7 @@ A simulator cannot show how Files treats an app that somebody signed again, so t
 | 1 | Library › Import, pick one song from *On My iPhone*, tap Open | "Import Finished, 1 song added", and the song plays |
 | 2 | Pick several songs at once, in different formats | The number added is right |
 | 3 | Pick a song from iCloud Drive that is not downloaded yet | It waits for the download, then adds the song |
-| 4 | Open a folder in the picker and tap Open without choosing anything in it | Its songs arrive, in folders of the same names |
+| 4 | Home › ⋯ › Import Folder, open a folder and tap Open. If your signing tool changed the identifier, this can fail; the app then says so. Use Import Music, open the folder, tap a song, then Select All and Open | The songs arrive |
 | 5 | Import a song you already have | It is named as already in your library |
 | 6 | Close the app from the app switcher and open it again | The songs are still there and play |
 | 7 | Library › Storage | *Music* is about the size of what you imported |

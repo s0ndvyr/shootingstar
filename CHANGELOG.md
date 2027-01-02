@@ -3,7 +3,8 @@
 ## 1.0.2 (3)
 
 ### Fixed
-- **Choosing a song in Files did nothing.** The app now asks Files for a copy instead of permission to read the original in place, and an import can no longer end without a result or a reason. See [BUILD_STATUS.md](BUILD_STATUS.md).
+- **Choosing a song in Files did nothing.** The app now asks Files for a copy instead of permission to open the original in place, which iOS refuses without a word to an app that was signed again under another identifier. An import can no longer end without a result or a reason. See [BUILD_STATUS.md](BUILD_STATUS.md).
+- Folders have their own entry, *Import Folder*, because Files cannot hand over a folder as a copy. It is in the menu on Home, and appears when you hold the import button in the Library.
 - A song opened from another app while Shooting Star is still starting waits for the library instead of racing it.
 - A copy that arrives incomplete is refused, and a first import that was interrupted is recovered at the next start.
 - Storage counts again whenever the library changes.
