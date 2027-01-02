@@ -10,7 +10,7 @@ struct SoundPreset: Identifiable {
 
     private init(_ n: String, _ d: String, _ k: Kind, _ f: (inout SoundProfile) -> Void) { name = n; detail = d; kind = k; var p = SoundProfile(); f(&p); profile = p }
 
-    private static func bands(_ g: [Double]) -> EqualizerSettings { var e = EqualizerSettings(); e.advanced = true; for i in g.indices { e.bands[i].gainDB = g[i] }; return e }
+    private static func bands(_ g: [Double]) -> EqualizerSettings { var e = EqualizerSettings(); e.mode = .bands; for i in g.indices { e.bands[i].gainDB = g[i] }; return e }
 
     static let builtIn: [SoundPreset] = [
         .init("Deep Bass", "Weight under 60 Hz, clean low middle", .equalizer) { $0.equalizer = bands([4, 2.5, -0.5, -1, 0, 0, 0, 0.5]) },
@@ -32,6 +32,6 @@ struct SoundPreset: Identifiable {
 
     @MainActor func apply(to d: SoundDesk) { Self.apply(profile, kind, to: d) }
     @MainActor static func apply(_ p: SoundProfile, _ k: Kind, to d: SoundDesk) {
-        d.edit { if k == .equalizer { let h = $0.equalizer.headroom; $0.equalizer = p.equalizer; if p.equalizer.headroom == .balanced { $0.equalizer.headroom = h } } else { let l = $0.limiter; $0 = p; $0.limiter = l } }
+        d.edit { if k == .equalizer { let h = $0.equalizer.headroom; $0.equalizer = p.equalizer; if p.equalizer.headroom == .off { $0.equalizer.headroom = h } } else { let l = $0.limiter; $0 = p; $0.limiter = l } }
     }
 }

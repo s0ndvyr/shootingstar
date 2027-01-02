@@ -21,14 +21,14 @@ final class EqualizerTests: XCTestCase {
     func testDrawnCurveIsTheMeasuredResponseInSimpleMode() {
         for voice in BassVoice.allCases {
             for (b, m, t) in [(0.3, 0, 0), (-0.6, 0.2, 0.5), (1, -1, 1), (0.05, 0, -0.1)] as [(Double, Double, Double)] {
-                var eq = EqualizerSettings(); eq.bassVoice = voice; eq.bass = b; eq.mid = m; eq.treble = t
+                var eq = EqualizerSettings(); eq.mode = .simple; eq.bassVoice = voice; eq.bass = b; eq.mid = m; eq.treble = t
                 for rate in [44_100.0, 48_000, 96_000] { assertCurveMatches(eq, rate: rate) }
             }
         }
     }
 
     func testDrawnCurveIsTheMeasuredResponseInParametricMode() {
-        var eq = EqualizerSettings(); eq.advanced = true
+        var eq = EqualizerSettings(); eq.mode = .bands
         eq.bands[0] = .init(id: 0, kind: .highPass, frequency: 30, q: 0.7)
         eq.bands[1].gainDB = 6; eq.bands[1].q = 2.5
         eq.bands[3].gainDB = -9; eq.bands[5].gainDB = 3.3
@@ -39,7 +39,7 @@ final class EqualizerTests: XCTestCase {
 
     func testSmallGainStepsAreAccurate() {
         for dB in [-1, -0.5, -0.25, -0.1, 0.1, 0.25, 0.5, 1, 3, 6] {
-            var p = transparent(); p.equalizer.advanced = true
+            var p = transparent(); p.equalizer.mode = .bands
             p.equalizer.bands[1] = .init(id: 1, kind: .bell, frequency: 62.5, gainDB: dB, q: 1)
             let out = render(Signal.sine(62.5, seconds: 2), p).l
             // Whole cycles of 62.5 Hz at 48 kHz: 768 samples each.
@@ -48,7 +48,7 @@ final class EqualizerTests: XCTestCase {
     }
 
     func testBassControlIsAudibleEarlyAndFocused() {
-        var eq = EqualizerSettings(); eq.bass = 0.25
+        var eq = EqualizerSettings(); eq.mode = .simple; eq.bass = 0.25
         let r = EqualizerResponse(eq, sampleRate: 48_000)
         // A quarter of the travel already gives a clearly audible kick lift...
         XCTAssertGreaterThan(r.gainDB(at: 62), 1.6); XCTAssertLessThan(r.gainDB(at: 62), 3)
@@ -69,7 +69,7 @@ final class EqualizerTests: XCTestCase {
 
     func testFlatIsBitExact() {
         let x = Signal.noise(20_000)
-        var p = transparent(); p.equalizer.advanced = true
+        var p = transparent(); p.equalizer.mode = .bands
         let c = DSPChain(p)
         let out = render((x, x), chain: c).l
         XCTAssertEqual(Array(out[c.latencyFrames...]), Array(x[..<(x.count - c.latencyFrames)]))
@@ -77,7 +77,7 @@ final class EqualizerTests: XCTestCase {
 
     /// Dragging a band hard must not add broadband clicks ("zipper noise").
     func testDraggingIsSmooth() {
-        var p = transparent(); p.equalizer.advanced = true
+        var p = transparent(); p.equalizer.mode = .bands
         let c = DSPChain(p)
         let x = Signal.sine(100, seconds: 2)
         let out = render((x, x), chain: c) { at in
@@ -87,7 +87,7 @@ final class EqualizerTests: XCTestCase {
             c.apply(p)
         }.l
         // Everything above 2 kHz is artefact: isolate it and compare with the tone.
-        var hp = transparent(); hp.equalizer.advanced = true
+        var hp = transparent(); hp.equalizer.mode = .bands
         hp.equalizer.bands[0] = .init(id: 0, kind: .highPass, frequency: 2_000, q: 0.54)
         hp.equalizer.bands[1] = .init(id: 1, kind: .highPass, frequency: 2_000, q: 1.3)
         let residue = render(out, hp).l
@@ -96,7 +96,7 @@ final class EqualizerTests: XCTestCase {
     }
 
     func testChangingBandTypeOrTogglingDoesNotClick() {
-        var p = transparent(); p.equalizer.advanced = true; p.equalizer.bands[1].gainDB = 9
+        var p = transparent(); p.equalizer.mode = .bands; p.equalizer.bands[1].gainDB = 9
         let c = DSPChain(p)
         let x = Signal.sine(70, seconds: 2)
         var step = 0
@@ -115,7 +115,7 @@ final class EqualizerTests: XCTestCase {
     }
 
     func testHeadroomModes() {
-        var eq = EqualizerSettings(); eq.bass = 1
+        var eq = EqualizerSettings(); eq.mode = .simple; eq.bass = 1
         let peakDB = EqualizerResponse(eq, sampleRate: 48_000).peakGainDB
         eq.headroom = .full; XCTAssertEqual(eq.headroomDB(), -peakDB, accuracy: 0.01)
         eq.headroom = .balanced; XCTAssertEqual(eq.headroomDB(), -peakDB / 2, accuracy: 0.01)
@@ -123,11 +123,11 @@ final class EqualizerTests: XCTestCase {
         XCTAssertEqual(EqualizerSettings().headroomDB(), 0)
     }
 
-    func testExpandingToParametricKeepsTheSound() {
+    func testExpandingToBandsKeepsTheSound() {
         for v in BassVoice.allCases {
-            var eq = EqualizerSettings(); eq.bassVoice = v; eq.bass = 0.5; eq.mid = -0.3; eq.treble = 0.4
+            var eq = EqualizerSettings(); eq.mode = .simple; eq.bassVoice = v; eq.bass = 0.5; eq.mid = -0.3; eq.treble = 0.4
             let a = EqualizerResponse(eq, sampleRate: 48_000)
-            eq.expandToParametric()
+            eq.expandToBands()
             let b = EqualizerResponse(eq, sampleRate: 48_000)
             for f in [30.0, 62, 250, 1_500, 9_000] { XCTAssertEqual(a.gainDB(at: f), b.gainDB(at: f), accuracy: 1e-9) }
         }

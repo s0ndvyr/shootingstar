@@ -101,6 +101,31 @@ final class FlowTests: AppCase {
         XCTAssertEqual(lost, [], "Presses that did nothing")
     }
 
+    /// The three points of the equalizer under a finger, with music playing and across pages.
+    func testEqualizerPointsMoveWhileMusicPlays() {
+        launch("spatialGlass", ["-playing", "1", "-screen", "equalizer"]); let reset = id("eq-reset-all"), bar = id("mini-player"); see(id("eq-point-0"), 60); see(bar)
+        func value(_ e: XCUIElement) -> String { e.value as? String ?? "" }
+        func becomes(_ e: XCUIElement, _ text: String, _ why: String) { let x = expectation(for: NSPredicate(format: "value CONTAINS %@", text), evaluatedWith: e); wait(for: [x], timeout: 8); print("NOTE \(why): \(value(e))") }
+        for _ in 0..<6 where !reset.exists || reset.frame.maxY > bar.frame.minY - 12 { app.swipeUp(velocity: .slow) }
+        reset.tap(); for i in 0..<3 { becomes(id("eq-point-\(i)"), "0 dB", "point \(i) reset") }
+        for _ in 0..<6 where id("eq-graph").frame.minY < 120 { app.swipeDown(velocity: .slow) }
+        shot("eq-flat"); let g = id("eq-graph"); still(g)
+        for (i, dx) in [(0, 30.0), (1, -30), (2, -24)] {
+            let p = id("eq-point-\(i)"), before = value(p), c = p.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: dx, dy: i == 1 ? 50 : -70)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            becomes(p, i == 1 ? "-" : "+", "point \(i) moved"); XCTAssertNotEqual(value(p).split(separator: ",").first, before.split(separator: ",").first, "Sideways changes the frequency")
+        }
+        shot("eq-moved")
+        // Exact numbers.
+        id("eq-section-0").tap(); let f = id("eq-number-Frequency"); see(f); f.tap(); f.typeText("58\n"); becomes(id("eq-point-0"), "58 Hz", "typed frequency")
+        let gain = id("eq-number-Gain"); gain.tap(); gain.typeText("12\n"); becomes(id("eq-point-0"), "+12.0 dB", "typed gain"); shot("eq-typed")
+        id("eq-section-on").tap(); becomes(id("eq-point-0"), "Off", "section off"); id("eq-section-on").tap()
+        // Other pages and back: the sound stays and so does the music.
+        for n in ["library", "home", "studio"] { id("nav-\(n)").tap(); Thread.sleep(forTimeInterval: 0.6) }
+        see(id("eq-point-0"), 8); becomes(id("eq-point-0"), "58 Hz, +12.0 dB", "after other pages"); XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
+        id("eq-section-reset").tap(); becomes(id("eq-point-0"), "90 Hz, 0 dB", "one section reset"); XCTAssertFalse(value(id("eq-point-1")).contains(", 0 dB"), "The others stay")
+    }
+
     func testStudioTabs() {
         launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60)
         for (t, shows) in [("Effects", "Compressor"), ("Adjust", "Loop"), ("Stems", "Separate this song"), ("Edit", "Trim and cut"), ("Export", "Format")] { let b = app.buttons[t].firstMatch; if !b.isHittable { app.buttons["Adjust"].firstMatch.swipeLeft() }; b.tap(); see(id(shows), 8, t); Thread.sleep(forTimeInterval: 0.8); shot("studio-\(t)") }

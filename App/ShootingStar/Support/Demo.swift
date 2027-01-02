@@ -52,7 +52,8 @@ enum Demo {
         switch argument("-screen") {
         case "player": m.playerShown = true
         case "library": m.section = .library
-        case "studio": m.section = .studio; m.player.sound.edit { $0.equalizer.bass = 0.45; $0.equalizer.treble = 0.25; $0.equalizer.mid = -0.15 }
+        case "studio": m.section = .studio; m.player.sound.edit { $0.equalizer.mode = .simple; $0.equalizer.bass = 0.45; $0.equalizer.treble = 0.25; $0.equalizer.mid = -0.15 }
+        case "equalizer": m.section = .studio; m.studioTab = .sound; m.player.sound.edit { $0.equalizer.sections[0].gainDB = 9; $0.equalizer.sections[1].gainDB = -4; $0.equalizer.sections[2].gainDB = 5 }
         case "worlds": m.section = .worlds
         case "record": m.section = .record
         case "songs": m.section = .library; m.stacks[.library] = [.songs]

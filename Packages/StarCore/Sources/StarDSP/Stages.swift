@@ -492,12 +492,18 @@ struct ReverbStage {
 /// average of the same length, so no output sample can exceed the ceiling.
 struct LimiterStage {
     let window: Int
+    /// How long the lowest gain stays after the peak that asked for it: half a wave at 40 Hz. Without it the gain climbs and
+    /// falls within every wave of a bass note, which bends the wave and is heard as distortion.
+    let hold: Int
     var a: DelayLine, b: DelayLine
     let dequeValue: UnsafeMutablePointer<Double>
     let dequeTime: UnsafeMutablePointer<Int>
     let average: UnsafeMutablePointer<Double>
     var dqHead = 0, dqCount = 0, time = 0, avgAt = 0, avgSum = 0.0
     var env = 1.0, release = 0.0
+    /// Follows steady limiting and lets go slowly. A lone peak is over before this notices, so it recovers at once; a loud
+    /// passage holds one steady level in place of pumping with every beat.
+    var steady = 1.0, settle = 0.0, relax = 0.0
     var ceiling = Glide(0.94), on = true
     var sampleRate = 48_000.0, k = 0.001
     var reduction = 1.0
@@ -506,15 +512,18 @@ struct LimiterStage {
     init(sampleRate: Double) {
         window = max(16, Int(sampleRate * 0.0025))
         a = DelayLine(minimum: window + 2); b = DelayLine(minimum: window + 2)
-        dequeValue = .allocate(capacity: window + 1); dequeValue.initialize(repeating: 1, count: window + 1)
-        dequeTime = .allocate(capacity: window + 1); dequeTime.initialize(repeating: 0, count: window + 1)
+        hold = Int(sampleRate * 0.0125)
+        let cap = window + hold + 1
+        dequeValue = .allocate(capacity: cap); dequeValue.initialize(repeating: 1, count: cap)
+        dequeTime = .allocate(capacity: cap); dequeTime.initialize(repeating: 0, count: cap)
         average = .allocate(capacity: window); average.initialize(repeating: 1, count: window)
     }
     func free() { a.free(); b.free(); dequeValue.deallocate(); dequeTime.deallocate(); average.deallocate() }
 
     mutating func prepare(_ sr: Double) {
         sampleRate = sr; k = 1 - exp(-1 / (0.02 * sr)); a.clear(); b.clear()
-        average.update(repeating: 1, count: window); avgSum = Double(window); env = 1; dqCount = 0; dqHead = 0
+        average.update(repeating: 1, count: window); avgSum = Double(window); env = 1; steady = 1; dqCount = 0; dqHead = 0
+        settle = 1 - exp(-1 / (0.7 * sr)); relax = 1 - exp(-1 / (0.35 * sr))
     }
     mutating func set(_ p: UnsafePointer<Double>, snap: Bool) {
         on = p[Slot.limiterOn] > 0.5
@@ -524,7 +533,7 @@ struct LimiterStage {
     }
     mutating func process(_ l: Channel, _ r: Channel, _ frames: Int) {
         reduction = 1; overs = 0
-        let cap = window + 1
+        let keep = window + hold, cap = keep + 1
         for j in 0..<frames {
             ceiling.step(k)
             let peak = Double(max(abs(l[j]), abs(r[j])))
@@ -534,11 +543,14 @@ struct LimiterStage {
             while dqCount > 0, dequeValue[(dqHead + dqCount - 1) % cap] >= need { dqCount -= 1 }
             let slot = (dqHead + dqCount) % cap
             dequeValue[slot] = need; dequeTime[slot] = time; dqCount += 1
-            if dequeTime[dqHead] <= time - window { dqHead = (dqHead + 1) % cap; dqCount -= 1 }
+            if dequeTime[dqHead] <= time - keep { dqHead = (dqHead + 1) % cap; dqCount -= 1 }
             let low = dequeValue[dqHead]
             env = low < env ? low : env + (low - env) * release
             if env > 0.999999 { env = min(low, 1) }
-            avgSum += env - average[avgAt]; average[avgAt] = env
+            steady += (env - steady) * (env < steady ? settle : relax)
+            if env == 1, steady > 0.9999 { steady = 1 }
+            let now = min(env, steady)
+            avgSum += now - average[avgAt]; average[avgAt] = now
             avgAt += 1
             if avgAt == window {
                 avgAt = 0

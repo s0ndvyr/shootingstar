@@ -163,3 +163,37 @@ public final class SpectrumAnalyzer {
         bass = bars.prefix(max(1, n / 6)).reduce(0, +) / Float(max(1, n / 6))
     }
 }
+
+/// The sound that is playing as one line over frequency, in dB, for drawing behind the equalizer's curve.
+public final class SpectrumTrace {
+    public static let silence: Float = -96
+    private static let size = 8_192
+    private let fft = RealFFT(size: size), window = RealFFT.hann(size)
+    private var input = [Float](repeating: 0, count: size), re = [Float](repeating: 0, count: size / 2 + 1), im = [Float](repeating: 0, count: size / 2 + 1)
+    /// One level for each point, evenly spaced from 20 Hz to 20 kHz on a logarithmic scale. A full-scale tone reads 0 dB.
+    public private(set) var levels: [Float]
+
+    public init(points: Int = 120) { levels = .init(repeating: Self.silence, count: points) }
+
+    public static func frequency(_ i: Int, of points: Int) -> Double { 20 * pow(1_000, Double(i) / Double(points - 1)) }
+
+    public func update(from chain: DSPChain, dt: Double) { chain.copyTap(into: &input); measure(chain.sampleRate, dt) }
+    public func update(samples: [Float], sampleRate: Double, dt: Double) { precondition(samples.count == Self.size); input = samples; measure(sampleRate, dt) }
+
+    private func measure(_ rate: Double, _ dt: Double) {
+        for i in 0..<Self.size { input[i] *= window[i] }
+        fft.forward(input, real: &re, imag: &im)
+        let n = levels.count, last = Self.size / 2, rise = Float(1 - exp(-dt / 0.03)), fall = Float(1 - exp(-dt / 0.22)), half = pow(1_000, 0.5 / Double(n - 1))
+        func power(_ i: Int) -> Float { let i = min(max(i, 1), last); return re[i] * re[i] + im[i] * im[i] }
+        for k in 0..<n {
+            let f = Self.frequency(k, of: n) / rate * Double(Self.size), lo = f / half, hi = f * half
+            var p: Float
+            if hi - lo < 1.5 { // Between two bins down low: glide from one to the next in place of drawing steps.
+                let i = Int(f), t = Float(f - Double(i)); p = power(i) + (power(i + 1) - power(i)) * t
+            } else { p = 0; for i in Int(lo.rounded())...max(Int(lo.rounded()), Int(hi.rounded())) { p = max(p, power(i)) } }
+            if f >= Double(last) { p = 0 }
+            let full = Float(Self.size) / 4, dB = max(10 * log10(p / (full * full) + 1e-12), Self.silence)
+            levels[k] += (dB - levels[k]) * (dB > levels[k] ? rise : fall)
+        }
+    }
+}

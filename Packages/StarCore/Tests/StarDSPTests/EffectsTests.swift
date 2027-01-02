@@ -4,7 +4,7 @@ import XCTest
 final class EffectsTests: XCTestCase {
     func testBypassIsBitExactWithEverythingOn() {
         var p = transparent()
-        p.equalizer.bass = 0.8; p.compressor.enabled = true; p.saturation.enabled = true; p.reverb.enabled = true
+        p.equalizer.mode = .simple; p.equalizer.bass = 0.8; p.compressor.enabled = true; p.saturation.enabled = true; p.reverb.enabled = true
         p.delay.enabled = true; p.gainDB = 6; p.bypassed = true
         let c = DSPChain(p), x = Signal.noise(20_000)
         XCTAssertEqual(Array(render((x, x), chain: c).r[c.latencyFrames...]), Array(x[..<(x.count - c.latencyFrames)]))
@@ -21,7 +21,7 @@ final class EffectsTests: XCTestCase {
     func testLimiterNeverExceedsCeiling() {
         for ceiling in [-0.3, -1, -6] {
             var p = SoundProfile(); p.gainDB = 24; p.limiter.ceilingDB = ceiling
-            p.equalizer.bass = 1; p.equalizer.headroom = .off
+            p.equalizer.mode = .simple; p.equalizer.bass = 1; p.equalizer.headroom = .off
             var x = Signal.noise(96_000, amplitude: 1)
             for i in stride(from: 1000, to: x.count, by: 7_001) { x[i] = 4 } // brutal isolated spikes
             let c = DSPChain(p), out = render((x, x.reversed()), chain: c)
@@ -160,9 +160,10 @@ final class EffectsTests: XCTestCase {
             let out = render((x, x), chain: c) { _ in
                 var p = SoundProfile()
                 func r(_ a: ClosedRange<Double>) -> Double { .random(in: a, using: &rng) }
-                p.equalizer.advanced = .random(using: &rng)
+                p.equalizer.mode = EqualizerMode.allCases.randomElement(using: &rng)!
                 p.equalizer.bass = r(-1...1)
                 for i in 0..<8 { p.equalizer.bands[i] = .init(id: i, kind: FilterKind.allCases.randomElement(using: &rng)!, frequency: r(20...20_000), gainDB: r(-15...15), q: r(0.2...8)) }
+                for i in 0..<3 { p.equalizer.sections[i].frequency = r(20...20_000); p.equalizer.sections[i].gainDB = r(-15...15); p.equalizer.sections[i].q = r(0.2...8); p.equalizer.sections[i].enabled = .random(using: &rng) }
                 p.filter.enabled = .random(using: &rng); p.filter.cutoff = r(20...20_000); p.filter.resonance = r(0.3...10)
                 p.compressor.enabled = .random(using: &rng); p.saturation.enabled = .random(using: &rng); p.distortion.enabled = .random(using: &rng)
                 p.distortion.drive = r(0...1); p.chorus.enabled = .random(using: &rng); p.width.enabled = .random(using: &rng); p.width.width = r(0...2)
@@ -176,7 +177,7 @@ final class EffectsTests: XCTestCase {
     }
 
     func testRecoversFromInvalidInput() {
-        var p = transparent(); p.equalizer.bass = 0.5; p.reverb.enabled = true; p.delay.enabled = true
+        var p = transparent(); p.equalizer.mode = .simple; p.equalizer.bass = 0.5; p.reverb.enabled = true; p.delay.enabled = true
         let c = DSPChain(p)
         var x = Signal.sine(300, seconds: 1); x[10_000] = .nan; x[12_000] = .infinity
         let out = render((x, x), chain: c).l
@@ -184,14 +185,14 @@ final class EffectsTests: XCTestCase {
     }
 
     func testProfileRoundTripAndForwardCompatibility() throws {
-        var p = SoundProfile(); p.equalizer.bass = 0.33; p.delay.sync = .dottedEighth; p.reverb.space = .hall; p.distortion.shape = .fold
+        var p = SoundProfile(); p.equalizer.mode = .simple; p.equalizer.bass = 0.33; p.delay.sync = .dottedEighth; p.reverb.space = .hall; p.distortion.shape = .fold
         XCTAssertEqual(try JSONDecoder().decode(SoundProfile.self, from: JSONEncoder().encode(p)), p)
         let old = try JSONDecoder().decode(SoundProfile.self, from: Data(#"{"gainDB":2,"futureThing":{}}"#.utf8))
         XCTAssertEqual(old.gainDB, 2); XCTAssertEqual(old.equalizer, EqualizerSettings())
     }
 
     func testRunsFarFasterThanRealTime() {
-        var p = SoundProfile(); p.equalizer.advanced = true
+        var p = SoundProfile(); p.equalizer.mode = .bands
         for i in 0..<8 { p.equalizer.bands[i].gainDB = 3 }
         p.filter.enabled = true; p.compressor.enabled = true; p.saturation.enabled = true; p.distortion.enabled = true
         p.chorus.enabled = true; p.width.enabled = true; p.delay.enabled = true; p.reverb.enabled = true

@@ -50,6 +50,23 @@ public struct EqualizerBand: Codable, Equatable, Sendable, Identifiable {
         self.id = id; self.kind = kind; self.frequency = frequency
         self.gainDB = gainDB; self.q = q; self.enabled = enabled
     }
+
+    /// Q as listeners read it. A shelf is smoothest at 0.707 in the filter's own terms; shown, that is 1.0, and anything
+    /// higher adds a bump before the slope. A bell shows its Q as it is.
+    public var shownQ: Double {
+        get { kind.isShelf ? q * 2.0.squareRoot() : q }
+        set { q = kind.isShelf ? newValue / 2.0.squareRoot() : newValue }
+    }
+}
+
+/// How the equalizer is controlled. Each keeps its own settings, so looking at another one loses nothing.
+public enum EqualizerMode: String, Codable, CaseIterable, Sendable {
+    /// Low shelf, bell and high shelf.
+    case parametric
+    /// Bass, middle and treble knobs.
+    case simple
+    /// Eight free bands.
+    case bands
 }
 
 /// Which part of the low end the simple Bass control reaches for.
@@ -57,12 +74,14 @@ public enum BassVoice: String, Codable, CaseIterable, Sendable {
     case kick, sub, warm
 }
 
+/// What happens to the song's own level when the equalizer boosts. Nothing, unless the listener asks: turning the song
+/// down hides the very boost they set.
 public enum HeadroomMode: String, Codable, CaseIterable, Sendable {
-    /// No level change; the limiter handles whatever exceeds the ceiling.
+    /// The song keeps its level and the curve is heard as drawn; the limiter handles whatever exceeds the ceiling.
     case off
-    /// Gives back half of the curve's peak boost, so boosts stay audible without leaning on the limiter.
+    /// Turns the song down by half of the curve's largest boost.
     case balanced
-    /// Gives back the full peak boost; the EQ alone can never push a full-scale signal over.
+    /// Turns it down by the whole boost, so the equalizer alone can never push a full-scale signal over.
     case full
 
     var share: Double { self == .off ? 0 : self == .balanced ? 0.5 : 1 }
@@ -70,21 +89,52 @@ public enum HeadroomMode: String, Codable, CaseIterable, Sendable {
 
 public struct EqualizerSettings: Codable, Equatable, Sendable {
     public static let bandCount = 8
+    public static let sectionCount = 3
     public static let gainRange = -15.0...15.0
     public static let frequencyRange = 20.0...20_000.0
     public static let qRange = 0.2...8.0
 
     public var enabled = true
-    public var advanced = false
+    public var mode = EqualizerMode.parametric
+    /// The parametric mode's low shelf, bell and high shelf, always in this order.
+    public var sections = EqualizerSettings.defaultSections
     /// Simple mode: knob positions in -1...1.
     public var bass = 0.0
     public var mid = 0.0
     public var treble = 0.0
     public var bassVoice = BassVoice.kick
     public var bands = EqualizerSettings.defaultBands
-    public var headroom = HeadroomMode.balanced
+    public var headroom = HeadroomMode.off
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case enabled, mode, sections, bass, mid, treble, bassVoice, bands, headroom }
+    /// Written up to version 1.0.2.
+    private enum OldKeys: String, CodingKey { case advanced }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func get<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? d }
+        enabled = get(.enabled, true)
+        bass = get(.bass, 0); mid = get(.mid, 0); treble = get(.treble, 0); bassVoice = get(.bassVoice, .kick)
+        let b = get(.bands, Self.defaultBands), s = get(.sections, Self.defaultSections)
+        bands = b.count == Self.bandCount ? b : Self.defaultBands
+        sections = s.count == Self.sectionCount ? s : Self.defaultSections
+        headroom = get(.headroom, .off)
+        if let m = try? c.decodeIfPresent(EqualizerMode.self, forKey: .mode) { mode = m; return }
+        // Saved before there were three modes. The sound stays in the mode it was made in.
+        let advanced = (try? decoder.container(keyedBy: OldKeys.self).decodeIfPresent(Bool.self, forKey: .advanced)) ?? false
+        mode = advanced ? .bands : bass == 0 && mid == 0 && treble == 0 ? .parametric : .simple
+        // Back then this was the default, chosen or not, and it was what hid the boosts.
+        if headroom == .balanced { headroom = .off }
+    }
+
+    /// The low shelf starts where it reaches the body of a kick drum, not only the rumble below it.
+    public static let defaultSections: [EqualizerBand] = [
+        .init(id: 0, kind: .lowShelf, frequency: 90, q: 0.5.squareRoot()),
+        .init(id: 1, kind: .bell, frequency: 1_000, q: 1),
+        .init(id: 2, kind: .highShelf, frequency: 8_000, q: 0.5.squareRoot()),
+    ]
 
     public static let defaultBands: [EqualizerBand] = [
         .init(id: 0, kind: .lowShelf, frequency: 45, q: 0.7),
@@ -111,7 +161,11 @@ public struct EqualizerSettings: Codable, Equatable, Sendable {
 
     /// The filters that actually run. Simple mode is voiced out of the same parametric bands.
     public var activeBands: [EqualizerBand] {
-        guard !advanced else { return bands.filter { $0.enabled } }
+        switch mode {
+        case .parametric: return sections.filter(\.enabled)
+        case .bands: return bands.filter(\.enabled)
+        case .simple: break
+        }
         let b = Self.gain(forPosition: bass), m = Self.gain(forPosition: mid), t = Self.gain(forPosition: treble)
         var out: [EqualizerBand] = []
         // A boost is focused and clears a little low-mid mud; a cut is broad and leaves it alone.
@@ -131,9 +185,9 @@ public struct EqualizerSettings: Codable, Equatable, Sendable {
         return out
     }
 
-    /// Copies the simple voicing into the parametric bands so it can be refined by hand.
-    public mutating func expandToParametric() {
-        guard !advanced else { return }
+    /// Copies the simple voicing into the eight bands so it can be refined by hand.
+    public mutating func expandToBands() {
+        guard mode == .simple else { return }
         let active = activeBands
         var next = Self.defaultBands
         let slots = [1, 3, 4, 7]
@@ -141,7 +195,7 @@ public struct EqualizerSettings: Codable, Equatable, Sendable {
             next[slot] = .init(id: slot, kind: band.kind, frequency: band.frequency, gainDB: band.gainDB, q: band.q)
         }
         bands = next
-        advanced = true
+        mode = .bands
     }
 
     public var isFlat: Bool { !enabled || activeBands.allSatisfy { $0.kind.usesGain && abs($0.gainDB) < 0.005 } }

@@ -4,6 +4,7 @@ public enum FilterKind: Int, Codable, CaseIterable, Sendable {
     case bell, lowShelf, highShelf, lowPass, highPass, bandPass, notch
 
     public var usesGain: Bool { self == .bell || self == .lowShelf || self == .highShelf }
+    public var isShelf: Bool { self == .lowShelf || self == .highShelf }
 }
 
 /// Trapezoidal state-variable filter coefficients (Andrew Simper's formulation).

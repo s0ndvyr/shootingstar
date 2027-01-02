@@ -41,7 +41,7 @@ final class RenderTests: XCTestCase {
 
     func testExportWithSoundMatchesPlayback() async throws {
         let box = try Sandbox(), x = [noise(60_000, level: 0.2), noise(60_000, seed: 5, level: 0.2)], src = try box.write(x), u = box.paths.work.appending(path: "b.wav")
-        var p = SoundProfile(); p.equalizer.bass = 0.6; p.compressor.enabled = true; p.saturation.enabled = true
+        var p = SoundProfile(); p.equalizer.mode = .simple; p.equalizer.bass = 0.6; p.compressor.enabled = true; p.saturation.enabled = true
         try await Renderer.render(RenderRequest(sources: [src], sound: p, gainDB: 2, output: ExportSettings(format: .wav, sampleRate: 44_100, bitDepth: 32)), to: u)
         let live = try await Task { @MainActor in
             let e = PlaybackEngine(offline: AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!)

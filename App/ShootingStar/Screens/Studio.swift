@@ -37,7 +37,7 @@ struct StudioScreen: View {
 // MARK: Sound
 
 /// Who the sound belongs to, and the tools shared by every sound page.
-private struct SoundHeader: View {
+struct SoundHeader: View {
     @Environment(AppModel.self) private var app
     var body: some View {
         let d = app.player.sound
@@ -57,90 +57,49 @@ private struct SoundHeader: View {
     }
 }
 
-/// Peak level after all processing, and whether anything ran over.
-private struct LevelStrip: View {
+/// Peak level after all processing, how hard the limiter works, and whether anything ran over.
+struct LevelStrip: View {
+    /// Says in words what the limiter is doing.
+    var explains = false
     @Environment(\.onScreen) private var onScreen
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying || !onScreen)) { _ in
-            let m = app.player.engine.effect.chain.meters, peak = app.player.isPlaying ? gainToDecibels(Double(m.outputPeak)) : -60
-            HStack(spacing: 10) {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(w.palette.line.color)
-                        Capsule().fill(w.slider.fill.style).frame(width: max(0, g.size.width * ((peak + 48) / 48).clamped(to: 0...1)))
-                        if m.limiterReductionDB > 0.05 { Capsule().fill(w.palette.second.color).frame(width: min(g.size.width, g.size.width * Double(m.limiterReductionDB) / 24)).frame(maxWidth: .infinity, alignment: .trailing) }
-                    }
-                }.frame(height: 7)
-                Text(peak < -50 ? "−∞" : String(format: "%.1f dB", peak)).voice(.numeral).inked(.soft).frame(width: 62, alignment: .trailing)
-                Button { app.player.clearClip() } label: { HStack(spacing: 5) { Circle().fill(app.player.clipped ? RGBA(0xe5383b).color : w.palette.line.color).frame(width: 9, height: 9); Text("Peak").voice(.caption).inked(.soft) }.frame(minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Level exceeded full scale before the limiter").accessibilityValue(app.player.clipped ? "Yes. Tap to clear" : "No")
-            }
+    @State private var held = Held()
+
+    /// The meters describe only the latest few milliseconds. This keeps the strongest moment long enough to read.
+    @MainActor private final class Held {
+        private var at = 0.0, last = 0.0
+        private(set) var dB = 0.0
+        func take(_ v: Double, _ t: Double) -> Double {
+            guard t != last else { return dB }
+            if v >= dB { dB = v; at = t } else if t - at > 1 { dB = max(v, dB - (t - last) * 12) }
+            last = t; return dB
         }
     }
-}
-
-private struct SoundTab: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.world) private var w
-    @State private var band: Int? = 1
 
     var body: some View {
-        let d = app.player.sound, eq = d.profile.equalizer
-        SoundHeader()
-        PanelView("Equalizer", glyph: .eq) {
-            VStack(spacing: 14) {
-                HStack {
-                    TextButton("Simple", active: !eq.advanced) { d.edit { $0.equalizer.advanced = false } }
-                    TextButton("Parametric", active: eq.advanced) { d.edit { $0.equalizer.expandToParametric() } }
-                    Spacer()
-                    TextButton(eq.enabled ? "On" : "Off", active: eq.enabled) { d.edit { $0.equalizer.enabled.toggle() } }.accessibilityLabel("Equalizer").accessibilityValue(eq.enabled ? "On" : "Off")
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !app.player.isPlaying || !onScreen)) { tl in
+            // The engine gives a reduction as a negative number.
+            let m = app.player.engine.effect.chain.meters, on = app.player.isPlaying, peak = on ? gainToDecibels(Double(m.outputPeak)) : -60
+            let less = held.take(on ? max(0, -Double(m.limiterReductionDB)) : 0, tl.date.timeIntervalSinceReferenceDate)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(w.palette.line.color)
+                            Capsule().fill(w.slider.fill.style).frame(width: max(0, g.size.width * ((peak + 48) / 48).clamped(to: 0...1)))
+                            if less > 0.05 { Capsule().fill(w.palette.second.color).frame(width: min(g.size.width, g.size.width * less / 24)).frame(maxWidth: .infinity, alignment: .trailing) }
+                        }
+                    }.frame(height: 7)
+                    Text(peak < -50 ? "−∞" : String(format: "%.1f dB", peak)).voice(.numeral).inked(.soft).frame(width: 62, alignment: .trailing)
+                    Button { app.player.clearClip() } label: { HStack(spacing: 5) { Circle().fill(app.player.clipped ? RGBA(0xe5383b).color : w.palette.line.color).frame(width: 9, height: 9); Text("Peak").voice(.caption).inked(.soft) }.frame(minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Level exceeded full scale before the limiter").accessibilityValue(app.player.clipped ? "Yes. Tap to clear" : "No")
                 }
-                EQGraph(desk: d, sampleRate: app.player.engine.effect.chain.sampleRate, selected: $band).frame(height: 200)
-                    .background { SurfaceView(w.eq.grid == .scope && w.id != .retroTech ? .rounded(8) : .rounded(10), Material(.solid(w.panel.material.fill.average.mix(w.dark ? .black : .white, 0.22)), edge: .solid(w.palette.line), 1)) }
-                if eq.advanced { bands(d, eq) } else { simple(d, eq) }
-                LevelStrip()
+                if explains {
+                    Text(!app.player.sound.profile.limiter.enabled ? "The limiter is off. Loud boosts can distort." : less < 0.1 ? "Limiter resting" : String(format: "Limiter holds back %.1f dB", less) + (less > 6 ? ". This song has no room for more." : ""))
+                        .voice(.caption).inked(.soft).lineLimit(1).minimumScaleFactor(0.8).accessibilityIdentifier("limiter-note")
+                }
             }
         }
-        PanelView("Headroom", glyph: .sound) {
-            VStack(alignment: .leading, spacing: 10) {
-                Chips(HeadroomMode.allCases, selection: Binding(get: { eq.headroom }, set: { v in d.edit { $0.equalizer.headroom = v } })) { switch $0 { case .off: "Off"; case .balanced: "Balanced"; case .full: "Full" } }
-                Text({ switch eq.headroom { case .off: "No level change. The limiter catches any overs."; case .balanced: "Turns the song down by half of the largest boost."; case .full: "Turns the song down by the whole boost, so the equalizer can never overload." } }() + (eq.headroomDB() < -0.05 ? " Now \(Format.db(eq.headroomDB()))." : "")).voice(.caption).inked(.soft)
-                WorldSlider("Output", Binding(get: { d.profile.gainDB }, set: { v in d.edit { $0.gainDB = v } }), in: -12...12, reset: 0, centre: 0, step: 0.1, format: Format.db)
-            }
-        }
-    }
-
-    @ViewBuilder private func simple(_ d: SoundDesk, _ eq: EqualizerSettings) -> some View {
-        knob("Bass", d, \.bass); knob("Middle", d, \.mid); knob("Treble", d, \.treble)
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Bass character").voice(.label).inked()
-            Chips(BassVoice.allCases, selection: Binding(get: { eq.bassVoice }, set: { v in d.edit { $0.equalizer.bassVoice = v } })) { switch $0 { case .kick: "Kick"; case .sub: "Sub"; case .warm: "Warm" } }
-            Text({ switch eq.bassVoice { case .kick: "Punch around 60 Hz, with a little mud cleared away."; case .sub: "The deepest octave, for big speakers and headphones."; case .warm: "A broad lift up to the low middle." } }()).voice(.caption).inked(.soft)
-        }.frame(maxWidth: .infinity, alignment: .leading)
-        TextButton("Reset", .undo, wide: true) { d.edit { let h = $0.equalizer.headroom; $0.equalizer = .init(); $0.equalizer.headroom = h } }
-    }
-    private func knob(_ t: String, _ d: SoundDesk, _ k: WritableKeyPath<EqualizerSettings, Double>) -> some View {
-        WorldSlider(t, Binding(get: { d.profile.equalizer[keyPath: k] }, set: { v in d.edit { $0.equalizer[keyPath: k] = v } }), in: -1...1, reset: 0, centre: 0, format: { Format.db(EqualizerSettings.gain(forPosition: $0)) })
-    }
-
-    private func bind(_ d: SoundDesk, _ i: Int, _ k: WritableKeyPath<EqualizerBand, Double>) -> Binding<Double> { Binding(get: { d.profile.equalizer.bands[i][keyPath: k] }, set: { v in d.edit { $0.equalizer.bands[i][keyPath: k] = v } }) }
-    @ViewBuilder private func bands(_ d: SoundDesk, _ eq: EqualizerSettings) -> some View {
-        ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(eq.bands) { b in TextButton("\(b.id + 1)", active: band == b.id) { band = b.id }.opacity(b.enabled ? 1 : 0.5).accessibilityLabel("Band \(b.id + 1)") } }.padding(.vertical, 5) }.scrollIndicators(.hidden)
-        if let i = band, eq.bands.indices.contains(i) {
-            let b = eq.bands[i]
-            HStack {
-                Menu { ForEach(FilterKind.allCases, id: \.self) { k in Button(k.title) { d.edit { $0.equalizer.bands[i].kind = k } } } } label: { HStack(spacing: 6) { Text(b.kind.title).voice(.label); Image(systemName: "chevron.up.chevron.down").font(.caption2) }.inked(.accent).frame(minHeight: 44) }.accessibilityLabel("Filter type, \(b.kind.title)")
-                Spacer()
-                TextButton(b.enabled ? "On" : "Off", active: b.enabled) { d.edit { $0.equalizer.bands[i].enabled.toggle() } }
-                TextButton("Reset") { d.edit { $0.equalizer.bands[i] = EqualizerSettings.defaultBands[i] } }
-            }
-            WorldSlider("Frequency", bind(d, i, \.frequency), in: 20...20_000, reset: EqualizerSettings.defaultBands[i].frequency, log: true, format: Format.hz)
-            if b.kind.usesGain { WorldSlider("Gain", bind(d, i, \.gainDB), in: -15...15, reset: 0, centre: 0, step: 0.1, format: Format.db) }
-            WorldSlider("Width (Q)", bind(d, i, \.q), in: 0.2...8, reset: EqualizerSettings.defaultBands[i].q, log: true, format: { String(format: "%.2f", $0) })
-            Text("Drag points on the curve. Pinch to change the width.").voice(.caption).inked(.soft)
-        }
-        TextButton("Flatten all bands", .undo, wide: true) { d.edit { $0.equalizer.bands = EqualizerSettings.defaultBands } }
     }
 }
 

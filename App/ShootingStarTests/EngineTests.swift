@@ -20,7 +20,7 @@ final class EngineTests: XCTestCase {
 
     func testEqualizerMatchesItsCurveThroughTheWholeGraph() async throws {
         let box = try Sandbox()
-        var p = SoundProfile(); p.equalizer.bass = 0.5; p.equalizer.treble = -0.4; p.equalizer.headroom = .off
+        var p = SoundProfile(); p.equalizer.mode = .simple; p.equalizer.bass = 0.5; p.equalizer.treble = -0.4; p.equalizer.headroom = .off
         let curve = EqualizerResponse(p.equalizer, sampleRate: rate)
         for f in [31.0, 62, 125, 1000, 8000] {
             let e = engine()
@@ -28,6 +28,26 @@ final class EngineTests: XCTestCase {
             e.setSound(p, gainDB: 0, bpm: nil); try e.play()
             let y = try await e.render(80_000)
             XCTAssertEqual(dB(tone(y[0][40_000..<80_000], f, rate: rate) / 0.1), curve.gainDB(at: f), accuracy: 0.15, "\(f) Hz")
+        }
+    }
+
+    /// What a listener does: music plays, a point moves, a section goes off, everything is reset. Default settings throughout.
+    func testParametricSectionsChangeTheSoundWhileItPlays() async throws {
+        for (f, i) in [(50.0, 0), (1000, 1), (12_000, 2)] {
+            let box = try Sandbox(), e = engine(), x = sine(f, 400_000, rate: rate, level: 0.05)
+            try e.load(AudioSource(id: UUID(), url: try box.write([x, x]))); try e.play()
+            func level() async throws -> Double { _ = try await e.render(20_000); let y = try await e.render(22_050); return dB(tone(y[0][...], f, rate: rate) / 0.05) }
+            let flat = try await level(); XCTAssertEqual(flat, 0, accuracy: 0.05)
+            var p = SoundProfile()
+            for g in [12.0, -12] {
+                p.equalizer.sections[i].gainDB = g; e.setSound(p, gainDB: 0, bpm: nil)
+                let heard = try await level(), drawn = EqualizerCurve(p.equalizer.sections, sampleRate: rate).gainDB(at: f)
+                XCTAssertEqual(heard, drawn, accuracy: 0.1, "section \(i), \(g) dB"); XCTAssertGreaterThan(abs(heard), 7)
+            }
+            p.equalizer.sections[i].enabled = false; e.setSound(p, gainDB: 0, bpm: nil)
+            let off = try await level(); XCTAssertEqual(off, 0, accuracy: 0.05)
+            p.equalizer.sections[i].enabled = true; p.bypassed = true; e.setSound(p, gainDB: 0, bpm: nil)
+            let bypassed = try await level(); XCTAssertEqual(bypassed, 0, accuracy: 0.05)
         }
     }
 
