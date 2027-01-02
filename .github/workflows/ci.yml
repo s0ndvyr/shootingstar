@@ -12,6 +12,7 @@ env:
 jobs:
   app:
     name: Unit tests
+    if: ${{ !contains(github.event.head_commit.message, '[profile]') }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +36,7 @@ jobs:
 
   ui:
     name: Interface tests (${{ matrix.part }})
+    if: ${{ !contains(github.event.head_commit.message, '[profile]') }}
     runs-on: macos-26
     strategy:
       fail-fast: false
@@ -115,6 +117,7 @@ jobs:
 
   launch:
     name: Launch check (release build, iPhone-sized stack)
+    if: ${{ !contains(github.event.head_commit.message, '[profile]') }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -136,6 +139,7 @@ jobs:
   # One release build, then imported into through the real Files picker on two systems.
   release:
     name: Release build for the simulator
+    if: ${{ !contains(github.event.head_commit.message, '[profile]') }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -217,6 +221,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "smoothness", path: build/smooth, if-no-files-found: ignore }
+
+  profile:
+    name: Profile
+    if: ${{ contains(github.event.head_commit.message, '[profile]') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          xcrun simctl boot "iPhone 17" || true
+          xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+          bash Tools/ci/profile.sh "iPhone 17" build/dd/Build/Products/Debug-iphonesimulator/ShootingStar.app build/profile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: profile, path: build/profile, if-no-files-found: ignore }
 
   ipa:
     name: Unsigned IPA
