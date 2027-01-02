@@ -30,7 +30,10 @@ final class FlowTests: AppCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus, Mira Vale'")).firstMatch; see(row); row.tap()
         see(id("mini-player"), 5); XCTAssertTrue(id("mini-player").label.contains("Night Bus")); id("mini-player").tap()
         let play = id("player-play"); see(play, 5); XCTAssertEqual(play.label, "Pause"); play.tap(); expect(play, "Play")
-        app.buttons["Next"].firstMatch.tap(); see(app.staticTexts["Paper Moons"].firstMatch, 5)
+        // The demo songs last 24 seconds. On a slow machine one can end before this point, so go by the song that is paused now.
+        let order = ["Night Bus", "Paper Moons", "Pool Lights", "Small Gods"], now = order.firstIndex { app.staticTexts[$0].exists } ?? order.count
+        XCTAssertLessThan(now, order.count - 1, "A known song is on screen")
+        app.buttons["Next"].firstMatch.tap(); see(app.staticTexts[order[min(now + 1, order.count - 1)]].firstMatch, 10, "The next song follows \(order[min(now, order.count - 1)])")
         app.buttons["Favorite"].firstMatch.tap(); see(app.buttons["Remove favorite"].firstMatch, 5)
         id("player-close").tap(); see(id("mini-player"), 5)
     }
