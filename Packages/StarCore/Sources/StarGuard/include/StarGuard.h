@@ -1,5 +1,6 @@
 #pragma once
 #import <AVFAudio/AVFAudio.h>
+#import "StarCrashTrace.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
