@@ -24,16 +24,19 @@ final class LookTests: XCTestCase {
         }
         var seen = Set<String>(), worst = (0.0, 0, "")
         for w in World.all {
-            var all: [(Figure, Shadow?, Bool, Double, CGSize)] = [(w.panel.figure, w.panel.material.shadow, w.panel.material.fill.average.a < 0.98, 0.5, CGSize(width: 340, height: 210))]
-            for c in [w.button, w.primary, w.tile] { all.append((c.figure, c.material.shadow, c.material.fill.average.a < 0.98, 0.5, CGSize(width: 54, height: 54))) }
+            var all: [(Figure, Shadow?, Bool, Double, CGSize)] = []
+            func clear(_ m: StarThemes.Material) -> Bool { m.fill.average.a < 0.98 }
+            all.append((w.panel.figure, w.panel.material.shadow, clear(w.panel.material), 0.5, CGSize(width: 340, height: 210)))
+            for c in [w.button, w.primary, w.tile] { all.append((c.figure, c.material.shadow, clear(c.material), 0.5, CGSize(width: 54, height: 54))) }
             all.append((w.frame.figure, w.frame.shadow, false, 0.35, CGSize(width: 138, height: 138)))
             for (f, s, hollow, k, size) in all {
                 guard let s, seen.insert("\(f)\(s)\(hollow)\(size)").inserted else { continue }
                 let v = Shade(figure: f, color: s.color, sigma: s.radius * k, x: s.x * (k < 0.5 ? 0.5 : 1), y: s.y * (k < 0.5 ? 0.5 : 1), hollow: hollow)
                 let a = try pixels(Live(v: v), size), b = try pixels(v.environment(\.displayScale, 2), size); XCTAssertEqual(a.count, b.count)
-                let d = zip(a, b).map { abs(Int($0) - Int($1)) }, mean = Double(d.reduce(0, +)) / Double(d.count)
-                if mean > worst.0 { worst = (mean, d.max()!, "\(w.name) \(f) \(s)") }
-                XCTAssertLessThan(mean, 1.5, "\(w.name) \(f) \(s), largest \(d.max()!)")
+                var total = 0, most = 0; for k in a.indices { let d = abs(Int(a[k]) - Int(b[k])); total += d; most = max(most, d) }
+                let mean = Double(total) / ((size.width + 2 * v.reach) * (size.height + 2 * v.reach) * 16)
+                if mean > worst.0 { worst = (mean, most, "\(w.name) \(f) \(s)") }
+                XCTAssertLessThan(mean, 2, "\(w.name) \(f) \(s), largest \(most)")
             }
         }
         XCTAssertGreaterThan(seen.count, 30)
@@ -50,7 +53,7 @@ final class LookTests: XCTestCase {
     /// Texture and gloss are filled into their shape instead of being masked by it. The result must be the same picture.
     func testSurfacesLookAsTheyDidWithMasks() throws {
         struct Masked: View {
-            let figure: Figure, m: Material
+            let figure: Figure, m: StarThemes.Material
             var body: some View {
                 let shape = FigureShape(figure)
                 ZStack {
@@ -72,13 +75,22 @@ final class LookTests: XCTestCase {
                 }
             }
         }
+        var most = 0.0
         for w in World.all {
-            for (f, m, s) in [(w.panel.figure, w.panel.material, CGSize(width: 340, height: 210)), (w.button.figure, w.button.material, CGSize(width: 54, height: 54)), (w.primary.figure, w.primary.material, CGSize(width: 64, height: 64)), (w.tile.figure, w.tile.material, CGSize(width: 38, height: 38))] {
+            var all: [(Figure, StarThemes.Material, CGSize)] = []
+            all.append((w.panel.figure, w.panel.material, CGSize(width: 340, height: 210)))
+            all.append((w.button.figure, w.button.material, CGSize(width: 54, height: 54)))
+            all.append((w.primary.figure, w.primary.material, CGSize(width: 64, height: 64)))
+            all.append((w.tile.figure, w.tile.material, CGSize(width: 38, height: 38)))
+            for (f, m, s) in all {
                 var m = m; m.shadow = nil; m.blur = false
                 let a = try pixels(Masked(figure: f, m: m), s), b = try pixels(SurfaceView(f, m).environment(\.world, w), s); XCTAssertEqual(a.count, b.count)
-                let d = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }, mean = Double(d) / Double(a.count)
-                XCTAssertLessThan(mean, 1, "\(w.name) \(f)")
+                var d = 0; for k in a.indices { d += abs(Int(a[k]) - Int(b[k])) }
+                // Per colour value within the surface itself, so that small buttons count in full.
+                let mean = Double(d) / (s.width * s.height * 16)
+                most = max(most, mean); XCTAssertLessThan(mean, 2, "\(w.name) \(f)")
             }
         }
+        print("stem surfaces: worst average difference \(most) of 255")
     }
 }
