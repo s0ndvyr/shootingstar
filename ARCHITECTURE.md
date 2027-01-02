@@ -77,7 +77,9 @@ On launch `Library.recover()`:
 
 `App/ShootingStar/Design` interprets them: `SceneView`, `SurfaceView`, `PanelView`, `NavBar`, `ArtworkView`, `WaveView`, `VisualizerView`, `EQGraph`, `Transitions`. Tests check text contrast in every world and that no two worlds share a structure.
 
-**To add a world:** add a case to `WorldID`, a `World` value, and a scene. No view needs to change.
+`World` is an immutable class on purpose. Every view holds the current one, and as a structure it needed more stack than an iPhone has. Keep large values out of views for the same reason; `Tools/ci/check_binary.py` watches for it.
+
+**To add a world:** add a case to `WorldID`, a `World`, and a scene. No view needs to change.
 
 Calm mode and the system's Reduce Motion still the scenery and replace transitions with fades.
 

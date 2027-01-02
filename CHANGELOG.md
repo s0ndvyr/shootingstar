@@ -1,6 +1,16 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.1 (2)
+
+### Fixed
+- **Crash on opening, on every iPhone.** The first screen needed about 2.4 MB of stack, more than twice what an iPhone gives its main thread. It now needs about 0.2 MB. See [BUILD_STATUS.md](BUILD_STATUS.md).
+- The effect unit refuses a buffer larger than its own storage instead of writing past it.
+
+### Added
+- A startup log in the Files app and under *Settings › About*, to find out why a launch failed.
+- CI opens a release build with an iPhone-sized stack and checks the iPhone binary before the IPA is built.
+
+## 1.0.0 (1)
 
 First version.
 
