@@ -58,11 +58,12 @@ final class LookTests: XCTestCase {
         var worst = (0.0, ""), spent = 0.0, n = 0
         for w in World.all { for (seed, side, big) in [("Night Bus", 138.0, true), ("Paper Moons", 46.0, false), ("Hours", 138.0, true), ("Ferris", 300.0, true)] {
             let s = CGSize(width: side, height: side)
-            let a = try pixels(CoverDrawing(seed: seed, glyph: .song, big: big).environment(\.world, w), s); Pictures.clear()
+            // Some patterns reach past the edge. The app always cuts covers to their frame, so both are cut here.
+            let a = try pixels(CoverDrawing(seed: seed, glyph: .song, big: big).frame(width: side, height: side).clipped().environment(\.world, w), s); Pictures.clear()
             let t = CACurrentMediaTime()
             XCTAssertNotNil(Pictures.picture("x", 3, opaque: true) { CoverDrawing(seed: seed, glyph: .song, big: big).frame(width: side, height: side).environment(\.world, w) })
             if side < 50 { spent += CACurrentMediaTime() - t; n += 1 }
-            let b = try pixels(GeneratedCover(seed: seed, glyph: .song, big: big).environment(\.world, w).environment(\.displayScale, 2), s); XCTAssertEqual(a.count, b.count)
+            let b = try pixels(GeneratedCover(seed: seed, glyph: .song, big: big).clipped().environment(\.world, w).environment(\.displayScale, 2), s); XCTAssertEqual(a.count, b.count)
             var d = 0; for k in a.indices { d += abs(Int(a[k]) - Int(b[k])) }
             let mean = Double(d) / (side * side * 16)
             if mean > worst.0 { worst = (mean, "\(w.name) \(seed)") }
