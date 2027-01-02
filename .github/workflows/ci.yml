@@ -35,7 +35,6 @@ jobs:
 
   ui:
     name: Interface tests (${{ matrix.part }})
-    if: ${{ !contains(github.event.head_commit.message, '[diagnosis]') }}
     runs-on: macos-26
     strategy:
       fail-fast: false
@@ -116,7 +115,6 @@ jobs:
 
   launch:
     name: Launch check (release build, iPhone-sized stack)
-    if: ${{ !contains(github.event.head_commit.message, '[diagnosis]') }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -138,7 +136,6 @@ jobs:
   # One release build, then imported into through the real Files picker on two systems.
   release:
     name: Release build for the simulator
-    if: ${{ !contains(github.event.head_commit.message, '[speed]') }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -184,6 +181,8 @@ jobs:
 
   smooth:
     name: Smoothness
+    # Takes an hour; a commit that cannot change speed may say so.
+    if: ${{ !contains(github.event.head_commit.message, '[no speed]') }}
     runs-on: macos-26
     timeout-minutes: 90
     env:
