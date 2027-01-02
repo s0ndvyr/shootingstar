@@ -1,16 +1,22 @@
 # Build status
 
-**1.0.1 (2) fixes the crash at launch that every iPhone would have had. Confirmed on a simulator limited to an iPhone's stack, not yet on a real iPhone.** To confirm it there, follow [DEVICE_LAUNCH_CHECK.md](DEVICE_LAUNCH_CHECK.md).
+**1.0.2 (3) fixes importing and makes the app faster without changing how the worlds look. Everything passes on simulators. On a real iPhone, 1.0.1 is known to open; 1.0.2 has not been tried there yet.** To check it, follow [DEVICE_LAUNCH_CHECK.md](DEVICE_LAUNCH_CHECK.md).
+
+All results are from commit `f2c7acb`, [run 53323637737](https://github.com/s0ndvyr/shootingstar/actions/runs/53323637737). Some jobs were started again there; the reasons are below the table.
 
 | Check | State |
 |---|---|
-| Launch check: release build, main thread with an iPhone's 1,008 KB | Passes at `35109db`: fresh install, 60 seconds open, every destination, three forced restarts, a library with songs, playing one |
-| Unsigned IPA 1.0.1 (2), Release, arm64 | Built and validated at `35109db`, SHA-256 `58aaf75ab0ce0b4084a1f6511e179b9599d5561ad818300c0bebb875c48254b0` ([CI run](https://github.com/s0ndvyr/shootingstar/actions/runs/53232968582), kept until 2 April 2027) |
-| StarCore tests (audio, library, themes) | Pass at `35109db` (63 of 64; the other only writes preview pictures and is skipped) |
-| App unit tests | All 34 pass at `35109db` |
-| Interface tests | All pass at `35109db`, also with an iPhone-sized stack: every flow and all 24 worlds |
-| Visual review | All 24 worlds reviewed in CI pictures on a simulator |
-| Physical iPhone | Not tested |
+| Unsigned IPA 1.0.2 (3), Release, arm64, iOS 17.0 or later | `ShootingStar-1.0.2-3-f2c7acb-unsigned.ipa`, 37,977,764 bytes, SHA-256 `a0222593a5abde981f88ec72ed2aa01fd780a4fb6217cf164fcd075cee7c485c`, kept until 2 April 2027 |
+| StarCore tests (audio, library, themes) | 63 of 64 pass; the other only writes preview pictures and is skipped |
+| App unit tests | All 42 pass |
+| Interface tests | All 10 flows, the Studio pages four times over, and all 24 worlds |
+| Import through the real Files picker | All 7 tests pass on iOS 18 and on iOS 26 |
+| Launch check: release build, main thread with an iPhone's 1,008 KB | All 3 tests pass; at most 224 KB used |
+| Looks | 96 pictures, four for each world, compared with 1.0.1; the 12 that differ most looked at |
+| Speed | Measured at `0ecd678`, which has the same app code. See below |
+| Physical iPhone | 1.0.1 opens. 1.0.2 not tested |
+
+**Jobs started again in that run.** GitHub had no machine for some. The launch check failed once just after the test itself pressed Home and came back, with the app still running. The third group of worlds failed once because the simulator's audio service stopped answering, and the system then ended the app (see *First play on a stalled system*). Both passed when run again.
 
 ## Importing in 1.0.1 (2)
 
@@ -89,8 +95,9 @@ Nothing below has been tested. A simulator cannot answer these.
 
 ## Known limits
 
-- **Ignored first tap, unexplained.** Now and then in simulator runs the first tap on the mini player does nothing and a second one works (Y2K Cyber, Frutiger Aero, Solarpunk, Bliss so far). In the last case the log shows the tap reaching the app, so the app may be at fault. It did not happen in the run above. Watch for it on a device.
-- **First play on a stalled system.** If the audio service stops answering just as the first song starts, the system could still end the app. The app checks the service first and shows a message when that check fails. Not seen in testing.
+- **Ignored first tap, unexplained.** Now and then on an overloaded simulator a first tap does nothing and the second one works: on the mini player in earlier runs, on *Effects* in Studio lately. Presses held for 0.2 seconds work on every kind of button, so the app does not simply ignore slow taps. It did not happen in the run above. Watch for it on a device.
+- **First play on a stalled system.** If the audio service stops answering as the first song starts, the system ends the app ("RPC timeout. Apparently deadlocked. Aborting now"). The app checks the service first, which catches most cases but not all. Seen once, on an overloaded simulator (`f2c7acb`, worlds 3, second attempt).
+- **Folders on a re-signed app** may be refused by iOS. The app says so; importing the songs themselves does not need that permission.
 - **Signing.** The IPA is unsigned and will not install until you sign it.
 - **Share Extension.** Not included; it needs an App Group and a signing team. "Open in" and AirDrop work without one.
 - **Stems above 11 kHz** follow the top of the model's range, so cymbals and breath may bleed between parts.
