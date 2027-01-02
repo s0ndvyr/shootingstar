@@ -99,7 +99,8 @@ struct TracksScreen: View {
     @State private var sort: TrackSort?
     @State private var filter = TrackFilter()
     @State private var selection: Set<UUID>?
-    @State private var shown: [Track] = []
+    /// Nil until the first sorting is done.
+    @State private var sorted: [Track]?
 
     private var base: [Track] { let s = app.library.shelves; return switch kind { case .songs: app.library.snapshot.songs; case .singles: s.singles; case .favorites: s.favorites; case .added: s.added; case .recordings: s.recordings } }
     private var order: Binding<TrackSort> {
@@ -108,12 +109,13 @@ struct TracksScreen: View {
     private struct Key: Equatable { var revision: Int, sort: TrackSort, filter: TrackFilter }
 
     var body: some View {
-        let base = base
-        Page(kind.title, subtitle: Format.count(shown.count, "song")) {
+        // A page that fills in late moves its rows once they are there, so a short list is in order from the first frame.
+        let base = base, shown = sorted ?? (base.count <= 300 ? order.wrappedValue.apply(to: base) : [])
+        Page(kind.title, subtitle: Format.count(sorted == nil ? base.count : shown.count, "song")) {
             if base.isEmpty { EmptyState(kind == .recordings ? .mic : kind == .favorites ? .favorite : .song, "Nothing here yet", { switch kind { case .favorites: "Tap the heart on a song to keep it here."; case .recordings: "Takes from the recorder appear here."; default: "Import music to get started." } }(), action: kind == .favorites ? nil : kind == .recordings ? ("Open Recorder", { app.go(.record) }) : ("Import Music", { app.chooseFiles() })) } else {
                 ListTools(tracks: shown, sort: order, filter: $filter, source: base, selection: $selection)
                 SelectionBar(all: shown, selection: $selection)
-                if shown.isEmpty { Text("No songs match the filter.").voice(.body).inked(.soft) }
+                if shown.isEmpty, sorted != nil { Text("No songs match the filter.").voice(.body).inked(.soft) }
                 TrackList(shown, selection: $selection)
             }
         }
@@ -121,7 +123,7 @@ struct TracksScreen: View {
         .task(id: Key(revision: app.library.revision, sort: order.wrappedValue, filter: filter)) {
             let s = order.wrappedValue, f = filter
             let r = await Task.detached(priority: .userInitiated) { s.apply(to: f.active ? base.filter(f.keeps) : base) }.value
-            if !Task.isCancelled { shown = r }
+            if !Task.isCancelled { sorted = r }
         }
     }
 }

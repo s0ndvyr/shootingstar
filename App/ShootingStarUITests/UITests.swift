@@ -115,6 +115,15 @@ final class FlowTests: AppCase {
         XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
     }
 
+    /// From the library to a playing song, in each style. The row has to be where the system believes it is.
+    func testASongCanBeTappedInEachStyle() {
+        for w in ["studio", "vivid", "pulse"] {
+            launch(w); see(id("nav-library"), 60, w); id("nav-library").tap(); see(id("tile-Songs"), 15, w); id("tile-Songs").tap()
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ferris, '")).firstMatch; see(row, 15, w); Thread.sleep(forTimeInterval: 1); XCTAssertTrue(row.isHittable, "\(w) \(row.frame)"); row.tap()
+            see(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'mini-player' AND label CONTAINS 'Ferris'")).firstMatch, 15, w)
+        }
+    }
+
     /// Questions are asked in the app's own dress, and no means no.
     func testAQuestionIsAskedBeforeDeleting() {
         launch("studio", ["-screen", "storage"]); let b = app.buttons["Delete All Separated Stems…"].firstMatch; see(b, 60); for _ in 0..<6 where !b.isHittable { app.swipeUp(velocity: .slow) }; still(b); b.tap()
