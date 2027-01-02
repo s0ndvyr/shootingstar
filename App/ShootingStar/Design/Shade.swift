@@ -34,12 +34,17 @@ final class ShadePainter {
 
     /// How much of each end has a shape of its own, across and down; nil where the outline cannot be stretched.
     private static func ends(_ f: Figure, _ s: CGSize) -> (Double?, Double?) {
-        let m = min(s.width, s.height)
+        let m = min(s.width, s.height), wide = s.width > s.height
+        /// Both ways if the corners leave room between them, otherwise only along the longer side.
+        func bar(_ c: Double) -> (Double?, Double?) {
+            let free = m > 2 * c
+            return (free || wide ? c : nil, free || !wide ? c : nil)
+        }
         switch f {
         case .rect: return (0, 0)
         // Continuous corners reach about half again as far as their radius, and change shape where they nearly meet.
-        case .rounded(let r): let c = min(r, m / 2) * 1.55; return m > 2 * c ? (c, c) : s.width > s.height ? (c, nil) : (nil, c)
-        case .capsule: return s.width > s.height ? (m * 0.78, nil) : (nil, m * 0.78)
+        case .rounded(let r): return bar(min(r, m / 2) * 1.55)
+        case .capsule: return bar(m * 0.78)
         case .chamfer(let c), .plaque(let c): return m > 2 * c ? (c, c) : (nil, nil)
         case .notched(let c): return m > 4 * c ? (2 * c, 2 * c) : (nil, nil)
         default: return (nil, nil)
