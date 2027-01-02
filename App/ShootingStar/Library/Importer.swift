@@ -34,6 +34,7 @@ final class Importer {
         task = Task {
             await previous?.value
             let access = urls.filter { $0.startAccessingSecurityScopedResource() }
+            StartupLog.note("files: import begins, \(access.count) of \(urls.count) opened with permission")
             let found = await Task.detached { urls.flatMap { Self.expand($0) } }.value
             if found.isEmpty { items.append(Item(name: urls.first?.lastPathComponent ?? "Selection", url: urls.first ?? URL.homeDirectory, folder: [], state: .failed("No supported audio files were found."))) }
             let first = items.count
@@ -48,7 +49,7 @@ final class Importer {
                 do {
                     let r = try await Task.detached(priority: .userInitiated) { try await Self.ingest(it.url, folder: target, paths: paths, store: store, artwork: art) }.value
                     switch r { case .added(let id): items[i].state = .done(id); added.append(id); case .duplicate(let id): items[i].state = .duplicate(id) }
-                } catch { items[i].state = .failed(error.localizedDescription) }
+                } catch { items[i].state = .failed(error.localizedDescription); let e = error as NSError; StartupLog.note("files: FAILED \(e.domain) \(e.code)") }
                 if i % 25 == 24 { await library.refresh() }
             }
             access.forEach { $0.stopAccessingSecurityScopedResource() }
@@ -56,6 +57,7 @@ final class Importer {
             for u in urls where u.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: u) }
             await library.refresh()
             running = false
+            StartupLog.note("files: import ends, \(added.count) added, \(duplicates.count) already there, \(failures.count) failed, library has \(library.snapshot.songs.count)")
             enrich(added)
         }
     }

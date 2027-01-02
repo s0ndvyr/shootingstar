@@ -1,0 +1,110 @@
+import Darwin
+import StarThemes
+import UIKit
+
+/// Walks through the app by itself and measures how evenly the main thread keeps up, so "feels slow" becomes a number that two
+/// builds can be compared by. It sees late frames caused by the app's own work. Work left to the graphics chip shows up only in Instruments.
+@MainActor
+final class Smoothness: NSObject {
+    struct Phase: Codable { var name: String, seconds: Double, frames: Int, late: Double, worst: Double, main: Double, process: Double }
+    struct Report: Codable { var device: String, system: String, hertz: Int, songs: Int, build: String, memory: [Int], phases: [Phase] }
+
+    private(set) static var running = false
+    private let app: AppModel
+    private var link: CADisplayLink?
+    private var times: [Double] = []
+    private var step: ((Double) -> Void)?
+    private var phases: [Phase] = [], memory: [Int] = []
+    private init(_ a: AppModel) { app = a }
+
+    static func run(_ app: AppModel, worlds: [WorldID] = WorldID.allCases) async -> Report {
+        running = true; defer { running = false }
+        return await Smoothness(app).run(worlds)
+    }
+
+    @objc private func frame(_ l: CADisplayLink) { times.append(l.timestamp); step?(l.timestamp) }
+
+    private static func clock(_ c: clockid_t) -> Double { var t = timespec(); clock_gettime(c, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }
+    private static var footprint: Int {
+        var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let r = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }
+        return r == KERN_SUCCESS ? Int(i.phys_footprint >> 20) : 0
+    }
+
+    private func measure(_ name: String, _ seconds: Double, _ body: () -> Void = {}) async {
+        times.removeAll(keepingCapacity: true)
+        let w = CACurrentMediaTime(), m = Self.clock(CLOCK_THREAD_CPUTIME_ID), p = Self.clock(CLOCK_PROCESS_CPUTIME_ID)
+        body()
+        try? await Task.sleep(for: .seconds(seconds))
+        let span = CACurrentMediaTime() - w, hz = Double(UIScreen.main.maximumFramesPerSecond)
+        let gaps = zip(([w] + times), times + [CACurrentMediaTime()]).map { $1 - $0 }
+        phases.append(Phase(name: name, seconds: span, frames: times.count, late: gaps.reduce(0) { $0 + max(0, $1 - 1.5 / hz) } * 1000, worst: (gaps.max() ?? 0) * 1000,
+                            main: (Self.clock(CLOCK_THREAD_CPUTIME_ID) - m) * 1000, process: (Self.clock(CLOCK_PROCESS_CPUTIME_ID) - p) * 1000))
+    }
+
+    private func run(_ worlds: [WorldID]) async -> Report {
+        let before = (app.settings.world, app.section, app.stacks, app.playerShown)
+        let l = CADisplayLink(target: self, selector: #selector(frame)); let top = Float(UIScreen.main.maximumFramesPerSecond)
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, top), maximum: top, preferred: top); l.add(to: .main, forMode: .common); link = l
+        defer { l.invalidate(); link = nil }
+        app.playerShown = false; app.stacks = [:]; app.section = .home
+        // Every page once, so they all exist as they do after a minute of use.
+        for s in Section.allCases + [.home] { app.go(s); try? await Task.sleep(for: .seconds(0.9)) }
+        memory.append(Self.footprint)
+        for w in [before.0, .liminal] where worlds.contains(w) || w == before.0 {
+            app.settings.world = w; try? await Task.sleep(for: .seconds(1.6))
+            await pages(w.rawValue)
+        }
+        for round in 1...2 {
+            for w in worlds {
+                await measure("switch \(w.rawValue)", 1) { app.settings.world = w }
+                if round == 1 { await measure("idle \(w.rawValue)", 1) }
+            }
+            memory.append(Self.footprint)
+        }
+        app.settings.world = before.0; app.stacks = before.2; app.section = before.1; app.playerShown = before.3
+        var u = utsname(); uname(&u)
+        let i = Bundle.main.infoDictionary
+        return Report(device: withUnsafeBytes(of: u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }, system: ProcessInfo.processInfo.operatingSystemVersionString, hertz: UIScreen.main.maximumFramesPerSecond,
+                      songs: app.library.snapshot.songs.count, build: "\(i?["CFBundleShortVersionString"] ?? "?") (\(i?["CFBundleVersion"] ?? "?"))", memory: memory, phases: phases)
+    }
+
+    private func pages(_ w: String) async {
+        for s in [Section.library, .studio, .record, .worlds, .home] { await measure("page \(s.rawValue) \(w)", 0.8) { app.go(s) } }
+        app.go(.library); try? await Task.sleep(for: .seconds(0.9))
+        await measure("open songs \(w)", 0.9) { app.open(.songs) }
+        await scroll("scroll songs \(w)", 3)
+        await measure("close songs \(w)", 0.8) { app.back() }
+        app.go(.home); try? await Task.sleep(for: .seconds(0.9))
+        await scroll("scroll home \(w)", 3)
+        if app.player.current != nil {
+            await measure("open player \(w)", 0.9) { app.withWorldAnimation { app.playerShown = true } }
+            await measure("player \(w)", 1.5)
+            await measure("close player \(w)", 0.9) { app.withWorldAnimation { app.playerShown = false } }
+        }
+    }
+
+    /// Moves the tallest list on screen down and up at the speed of a brisk flick.
+    private func scroll(_ name: String, _ seconds: Double) async {
+        guard let v = list() else { return }
+        let low = -v.adjustedContentInset.top, span = max(1, v.contentSize.height - v.bounds.height + v.adjustedContentInset.bottom - low)
+        var t0: Double?
+        step = { t in
+            let d = (t - (t0 ?? t)) * 2200; if t0 == nil { t0 = t }
+            let k = d.truncatingRemainder(dividingBy: 2 * span)
+            v.contentOffset.y = low + (k < span ? k : 2 * span - k)
+        }
+        await measure(name, seconds)
+        step = nil; v.setContentOffset(CGPoint(x: v.contentOffset.x, y: low), animated: false)
+    }
+    private func list() -> UIScrollView? {
+        guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
+        var best: UIScrollView?
+        func visit(_ v: UIView) {
+            if v.alpha < 0.01 || v.isHidden || v.layer.opacity < 0.01 { return }
+            if let s = v as? UIScrollView, s.bounds.height > 300, w.bounds.intersects(s.convert(s.bounds, to: w)), s.contentSize.height > (best?.contentSize.height ?? s.bounds.height) { best = s }
+            v.subviews.forEach(visit)
+        }
+        visit(w); return best
+    }
+}

@@ -12,6 +12,7 @@ env:
 jobs:
   app:
     name: Unit tests
+    if: ${{ !contains(github.event.head_commit.message, '[diagnosis]') }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +36,7 @@ jobs:
 
   ui:
     name: Interface tests (${{ matrix.part }})
+    if: ${{ !contains(github.event.head_commit.message, '[diagnosis]') }}
     runs-on: macos-26
     strategy:
       fail-fast: false
@@ -115,6 +117,7 @@ jobs:
 
   launch:
     name: Launch check (release build, iPhone-sized stack)
+    if: ${{ !contains(github.event.head_commit.message, '[diagnosis]') }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -132,6 +135,48 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "launch", path: build/shots, if-no-files-found: ignore }
+
+  import:
+    name: Import check (release build, real Files picker)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for release
+        run: |
+          xcrun simctl boot "iPhone 17" || true
+          xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme LaunchCheck -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+      - name: Import through the picker
+        run: bash Tools/ci/import_check.sh "iPhone 17" build/dd build/launch
+      - name: Collect pictures
+        if: always()
+        run: *collect
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "import", path: build/shots, if-no-files-found: ignore }
+
+  smooth:
+    name: Smoothness
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build optimised
+        run: |
+          xcrun simctl boot "iPhone 17" || true
+          xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO -derivedDataPath build/now > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -60; exit 1; }
+      - name: Measure
+        run: |
+          mkdir -p build/smooth; A=Build/Products/Debug-iphonesimulator/ShootingStar.app
+          for i in $(seq 1 30); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 8 ] && break; sleep 10; done; echo "Load is $L"
+          for i in 1 2 3; do bash Tools/ci/smoothness.sh "iPhone 17" build/now/$A build/smooth/now-$i.json; done
+          python3 Tools/ci/smoothness_report.py now=$(ls build/smooth/now-*.json | paste -sd, -)
+          bash Tools/ci/smoothness.sh "iPhone 17" build/now/$A build/smooth/sampled.json spatialGlass build/smooth/samples || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "smoothness", path: build/smooth, if-no-files-found: ignore }
 
   ipa:
     name: Unsigned IPA

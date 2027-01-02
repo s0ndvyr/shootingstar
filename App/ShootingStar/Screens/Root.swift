@@ -24,6 +24,7 @@ struct RootView: View {
         .sheet(item: $app.sheet) { SheetView(sheet: $0).environment(\.world, w).environment(\.calm, calm).environment(app) }
         .sheet(isPresented: Bindable(app.importer).isPresented) { ImportSheet().environment(\.world, w).environment(\.calm, calm).environment(app) }
         .fileImporter(isPresented: $app.choosingFiles, allowedContentTypes: Importer.types, allowsMultipleSelection: true) { r in
+            StartupLog.note("files: picker answered \((try? r.get().count).map { "\($0) chosen" } ?? "with an error")")
             switch r { case .success(let u): app.importer.add(u, into: app.currentFolder, keepFolders: app.settings.keepFolders); case .failure(let e): app.library.problem = e.localizedDescription }
         }
         .onOpenURL { app.importer.add([$0]) }

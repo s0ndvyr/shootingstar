@@ -47,6 +47,7 @@ enum Demo {
             if let f = await m.library.create(.folder, "Demos", with: Array(ids.suffix(2))) { await m.library.create(.folder, "Old Ideas", in: f) }
             await m.library.create(.smart, "Favorites", query: SmartQuery.builtIn[1].query)
         }
+        if let n = argument("-many").flatMap(Int.init), m.library.snapshot.songs.count < n { try? await crowd(m, n) }
         if argument("-playing") != nil { m.player.play(m.library.snapshot.songs.filter { $0.album == "Soft Machines" }); m.player.seek(9) }
         switch argument("-screen") {
         case "player": m.playerShown = true
@@ -58,6 +59,30 @@ enum Demo {
         case let t?: if let tab = StudioTab(rawValue: t) { m.section = .studio; m.studioTab = tab }
         case nil: break
         }
+        if argument("-measure") != nil {
+            try? await Task.sleep(for: .seconds(3))
+            let r = await Smoothness.run(m), u = URL.documentsDirectory.appending(path: "Smoothness.json")
+            try? JSONEncoder().encode(r).write(to: u, options: .atomic)
+        }
+    }
+
+    /// Fills the library with entries that have covers but no audio, to see how long lists behave.
+    @MainActor private static func crowd(_ m: AppModel, _ n: Int) async throws {
+        let art = m.artwork, store = m.library.store
+        try await Task.detached {
+            let covers = try (0..<40).map { i in
+                try art.save(UIGraphicsImageRenderer(size: CGSize(width: 1000, height: 1000), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).jpegData(withCompressionQuality: 0.9) { c in
+                    UIColor(hue: Double(i) / 40, saturation: 0.6, brightness: 0.8, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 1000, height: 1000))
+                    UIColor.white.withAlphaComponent(0.5).setFill(); for k in 0..<9 { c.cgContext.fillEllipse(in: CGRect(x: k * 97 + i * 5, y: k * 83, width: 260, height: 260)) }
+                })
+            }
+            try await store.save((0..<n).map { i in
+                var t = Track(title: "Track \(i) of a long list", artist: "Artist \(i % 37)", album: "Album \(i % 61)", duration: 180 + Double(i % 90))
+                t.artwork = i % 5 == 0 ? nil : covers[i % 40]; t.format = "MP3"; t.fileName = "\(t.id.uuidString).mp3"; t.contentHash = t.id.uuidString; t.fileSize = 5_000_000; t.isFavorite = i % 9 == 0; t.bpm = 90 + Double(i % 60)
+                return t
+            })
+        }.value
+        await m.library.refresh()
     }
 
     /// Drums, bass and a few chords: enough structure for waveforms, meters and visualizers to show something real.
