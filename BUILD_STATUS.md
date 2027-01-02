@@ -24,6 +24,30 @@
 
 **Folders** cannot be delivered as a copy, so *Import Folder* still opens them in place. If that fails on a re-signed app, it says so; choosing the songs themselves is the way around it. Signing with a provisioning profile for the app's own bundle identifier avoids the fault altogether.
 
+When iOS refuses a folder, its picker keeps a spinner turning and tells the app nothing. The app now notices, closes it and says what to do. A simulator refuses folders now and then too, and in run [53298702097](https://github.com/s0ndvyr/shootingstar/actions/runs/53298702097) (iOS 18, first attempt) the message appeared as intended, twice in a row; the second try the message suggests was refused as well. In other runs on iOS 18 and 26 the folder came through.
+
+## Speed in 1.0.2 (3)
+
+1.0.1's interface against 1.0.2 on the same machine, one after the other, with the same measuring code: iPhone 17 simulator, iOS 26.5, 60 Hz, 410 songs, music playing, average of two walks each ([run 53285656245](https://github.com/s0ndvyr/shootingstar/actions/runs/53285656245), `0ecd678`). The machine was heavily overloaded and a simulator draws without an iPhone's graphics chip, so read the figures as a comparison, never as an iPhone's frame rate.
+
+| Step | 1.0.1: frames/s, longest gap | 1.0.2: frames/s, longest gap |
+|---|---|---|
+| Changing world, all 24 | 5, 987 ms | 36, 399 ms |
+| Changing to Liminal | 8, 564 ms | 46, 250 ms |
+| Changing page, Spatial Glass / Liminal | 16, 276 ms / 40, 58 ms | 29, 138 ms / 48, 71 ms |
+| Scrolling Home, Spatial Glass / Liminal | 15, 212 ms / 57, 58 ms | 44, 132 ms / 55, 52 ms |
+| Scrolling 410 songs, Spatial Glass / Liminal | 17, 165 ms / 39, 142 ms | 34, 70 ms / 43, 60 ms |
+| Opening the song list, Spatial Glass / Liminal | 13, 256 ms / 21, 220 ms | 12, 355 ms / 17, 153 ms |
+| Opening the player, Spatial Glass / Liminal | 15, 394 ms / 53, 62 ms | 40, 221 ms / 41, 162 ms |
+| Player open, Spatial Glass / Liminal | 18, 282 ms / 59, 34 ms | 59, 32 ms / 60, 28 ms |
+| Highest memory use | 824 and 792 MB | 279 and 303 MB |
+| Graphics processes, whole walk | 247 and 218 s of processor time | 126 and 111 s |
+| Whole walk | 264 and 237 s | 145 and 137 s |
+
+**Not better:** opening the song list, and opening the player in Liminal. After one round of all worlds 1.0.2 holds somewhat more memory (142 and 168 MB against 150 and 139), since painted covers and shadows are kept, within 32 and 24 MB.
+
+**The worlds look the same.** All 96 pictures (24 worlds, four screens each) were compared with 1.0.1's and the ones that differ most were looked at. Only songs, greetings, the time and moving parts differ. Painted shadows, covers and surfaces are also compared with the live drawing in unit tests.
+
 ## The launch crash in 1.0.0 (1)
 
 **Cause.** The main thread ran out of stack while drawing the first screen. A `World`, the description of a theme, was a 3.3 KB structure, and every view held a full copy. SwiftUI passes views by value through many nested calls, so 202 functions reserved 16 KB or more each, up to 205 KB. An iPhone's main thread has about 1 MB of stack; a simulator's has 8 MB, and CI had never opened a release build, only packaged it.
