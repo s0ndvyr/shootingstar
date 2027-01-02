@@ -21,11 +21,14 @@ final class Smoothness: NSObject {
     private var times: [Double] = []
     private var step: ((Double) -> Void)?
     private var phases: [Phase] = [], memory: [Int] = []
+    private var progress: ((Report) -> Void)?
     private init(_ a: AppModel) { app = a }
 
-    static func run(_ app: AppModel, worlds: [WorldID] = WorldID.allCases) async -> Report {
+    /// `progress` gets what is known so far after every step, so a walk that is cut short still tells something.
+    static func run(_ app: AppModel, worlds: [WorldID] = WorldID.allCases, progress: ((Report) -> Void)? = nil) async -> Report {
         running = true; defer { running = false }
-        return await Smoothness(app).run(worlds)
+        let s = Smoothness(app); s.progress = progress
+        return await s.run(worlds)
     }
 
     @objc private func frame(_ l: CADisplayLink) { times.append(l.timestamp); step?(l.timestamp) }
@@ -42,10 +45,14 @@ final class Smoothness: NSObject {
         let w = CACurrentMediaTime(), m = Self.clock(CLOCK_THREAD_CPUTIME_ID), p = Self.clock(CLOCK_PROCESS_CPUTIME_ID)
         body()
         try? await Task.sleep(for: .seconds(seconds))
-        let span = CACurrentMediaTime() - w, hz = Double(UIScreen.main.maximumFramesPerSecond)
+        let hz = Double(UIScreen.main.maximumFramesPerSecond)
+        // On a slow machine a step may still be at work. It is given time, or its cost would be booked on the next one.
+        for _ in 0..<40 where step == nil && (times.count < 4 || times.last! - times[times.count - 4] > 6 / hz || CACurrentMediaTime() - times.last! > 3 / hz) { try? await Task.sleep(for: .milliseconds(50)) }
+        let span = CACurrentMediaTime() - w
         let gaps = zip(([w] + times), times + [CACurrentMediaTime()]).map { $1 - $0 }
         phases.append(Phase(name: name, seconds: span, frames: times.count, late: gaps.reduce(0) { $0 + max(0, $1 - 1.5 / hz) } * 1000, worst: (gaps.max() ?? 0) * 1000,
                             main: (Self.clock(CLOCK_THREAD_CPUTIME_ID) - m) * 1000, process: (Self.clock(CLOCK_PROCESS_CPUTIME_ID) - p) * 1000))
+        progress?(report)
     }
 
     private func run(_ worlds: [WorldID]) async -> Report {
@@ -69,6 +76,10 @@ final class Smoothness: NSObject {
             memory.append(Self.footprint)
         }
         app.settings.world = before.0; app.stacks = before.2; app.section = before.1; app.playerShown = before.3
+        return report
+    }
+
+    private var report: Report {
         var u = utsname(); uname(&u)
         let i = Bundle.main.infoDictionary
         return Report(device: withUnsafeBytes(of: u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }, system: ProcessInfo.processInfo.operatingSystemVersionString, hertz: UIScreen.main.maximumFramesPerSecond,

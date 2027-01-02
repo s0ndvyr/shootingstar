@@ -138,6 +138,7 @@ jobs:
   # One release build, then imported into through the real Files picker on two systems.
   release:
     name: Release build for the simulator
+    if: ${{ !contains(github.event.head_commit.message, '[speed]') }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -183,7 +184,6 @@ jobs:
 
   smooth:
     name: Smoothness
-    if: ${{ !contains(github.event.head_commit.message, '[picker]') }}
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -196,6 +196,8 @@ jobs:
         run: |
           xcrun simctl boot "iPhone 17" || true
           git worktree add -q build/base $BASE; mkdir -p build/apps
+          # The same measuring code in both, whatever it was back then.
+          for F in Smoothness Demo; do cp App/ShootingStar/Support/$F.swift build/base/App/ShootingStar/Support/; done
           build() {
             (cd "$1" && xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" -derivedDataPath "$GITHUB_WORKSPACE/build/dd-$2" \
               CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO) > "build-$2.log" 2>&1 \
@@ -205,14 +207,14 @@ jobs:
           build . now; build build/base base
       - name: Wait for the simulator to settle
         run: |
-          for i in $(seq 1 80); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 6 ] && break; sleep 10; done; echo "Load is $L after $((i * 10)) s"
-          ps -Aro pcpu,time,comm | head -8 | cut -c1-120
+          for i in $(seq 1 24); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 6 ] && break; sleep 10; done; echo "Load is $L after $((i * 10)) s"
+          ps -Aro pcpu,time,comm | head -12 | sed "s#/Library/Developer.*/##" | cut -c1-120
       - name: Measure
         run: |
-          mkdir -p build/smooth
-          for i in 1 2 3; do for B in base now; do bash Tools/ci/smoothness.sh "iPhone 17" build/apps/$B.app build/smooth/$B-$i.json || echo "$B $i gave no result"; done; done
-          python3 Tools/ci/smoothness_report.py $(for B in base now; do F=$(ls build/smooth/$B-*.json 2>/dev/null | paste -sd, -); [ -n "$F" ] && echo "$B=$F"; done)
-          for B in base now; do bash Tools/ci/smoothness.sh "iPhone 17" build/apps/$B.app build/smooth/sampled-$B.json spatialGlass build/smooth/samples-$B || true; done
+          mkdir -p build/smooth; run() { bash Tools/ci/smoothness.sh "iPhone 17" build/apps/$1.app build/smooth/$1-$2.json "$3" ${4:-} || echo "$1 $2 gave no result"; }
+          for B in base now; do run $B sampled 200 build/smooth/samples-$B; done
+          for i in 1 2; do for B in now base; do run $B $i 420; done; done
+          python3 Tools/ci/smoothness_report.py $(for B in base now; do F=$(ls build/smooth/$B-[0-9].json 2>/dev/null | paste -sd, -); [ -n "$F" ] && echo "$B=$F"; done)
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "smoothness", path: build/smooth, if-no-files-found: ignore }

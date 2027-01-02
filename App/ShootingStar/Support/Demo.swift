@@ -61,8 +61,10 @@ enum Demo {
         }
         if argument("-measure") != nil {
             try? await Task.sleep(for: .seconds(3))
-            let r = await Smoothness.run(m), u = URL.documentsDirectory.appending(path: "Smoothness.json")
-            try? JSONEncoder().encode(r).write(to: u, options: .atomic)
+            StartupLog.note("measure: begins")
+            let u = URL.documentsDirectory.appending(path: "Smoothness.json")
+            _ = await Smoothness.run(m) { r in try? JSONEncoder().encode(r).write(to: u, options: .atomic) }
+            try? Data("1".utf8).write(to: URL.documentsDirectory.appending(path: "Smoothness.done"))
         }
     }
 
