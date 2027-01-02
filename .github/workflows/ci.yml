@@ -191,10 +191,10 @@ jobs:
     # Takes an hour; a commit that cannot change speed may say so.
     if: ${{ !contains(github.event.head_commit.message, '[no speed]') }}
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 100
     env:
-      # What the current build is compared with.
-      BASE: ac69b22982ba42e172e6f08442b2693440b87741
+      # What the current build is compared with: 1.0.2, which measures the same steps by itself.
+      BASE: f2c7acb599d86594f9d6ecf23dea40b1d7fcbafe
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -202,9 +202,6 @@ jobs:
         run: |
           xcrun simctl boot "iPhone 17" || true
           git worktree add -q build/base $BASE; mkdir -p build/apps
-          # The same measuring code in both, whatever it was back then.
-          for F in Smoothness Demo; do cp App/ShootingStar/Support/$F.swift build/base/App/ShootingStar/Support/; done
-          grep -q "func enter(" build/base/App/ShootingStar/AppModel.swift || echo 'extension AppModel { func enter(_ w: WorldID) { settings.world = w } }' >> build/base/App/ShootingStar/Support/Demo.swift
           build() {
             (cd "$1" && xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" -derivedDataPath "$GITHUB_WORKSPACE/build/dd-$2" \
               CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO) > "build-$2.log" 2>&1 \
@@ -220,7 +217,7 @@ jobs:
         run: |
           mkdir -p build/smooth; run() { bash Tools/ci/smoothness.sh "iPhone 17" build/apps/$1.app build/smooth/$1-$2.json "$3" ${4:-} || echo "$1 $2 gave no result"; }
           for B in base now; do run $B sampled 200 build/smooth/samples-$B; done
-          for i in 1 2; do for B in now base; do run $B $i 420; done; done
+          for i in 1 2; do for B in now base; do run $B $i 560; done; done
           python3 Tools/ci/smoothness_report.py $(for B in base now; do F=$(ls build/smooth/$B-[0-9].json 2>/dev/null | paste -sd, -); [ -n "$F" ] && echo "$B=$F"; done)
       - uses: actions/upload-artifact@v4
         if: always()

@@ -30,7 +30,7 @@ struct VisualizerView: View {
 
     var body: some View {
         switch kind {
-        case .echoes, .disc: CoverPicture(track: player.current) { c in frames { g, s, _ in if let c { kind == .disc ? disc(g, s, c) : echoes(g, s, c) } } }
+        case .echoes, .disc: CoverPicture(track: player.current, plain: kind == .disc) { c in frames { g, s, _ in if let c { kind == .disc ? disc(g, s, c) : echoes(g, s, c) } } }
         default: frames(draw)
         }
     }

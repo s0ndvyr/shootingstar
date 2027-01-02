@@ -151,7 +151,7 @@ struct GeneratedCover: View {
 
 /// The drawing behind a generated cover.
 struct CoverDrawing: View {
-    let seed: String, glyph: Glyph, big: Bool
+    let seed: String, glyph: Glyph?, big: Bool
     @Environment(\.world) private var w
     var body: some View {
         let h = seed.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }, p = w.covers
@@ -163,7 +163,7 @@ struct CoverDrawing: View {
                 var g = c; if !mac { g.addFilter(.shadow(color: .black.opacity(0.35), radius: 4, y: 2)) }
                 if let i = g.resolveSymbol(id: 0) { g.draw(i, at: CGPoint(x: s.width / 2, y: s.height / 2)) }
             } symbols: {
-                Icon(glyph, size: size.size.width * (big ? 0.24 : 0.36)).foregroundStyle(mac ? .black : .white).padding(mac ? 6 : 12).background(mac ? .white : .clear).tag(0)
+                if let glyph { Icon(glyph, size: size.size.width * (big ? 0.24 : 0.36)).foregroundStyle(mac ? .black : .white).padding(mac ? 6 : 12).background(mac ? .white : .clear).tag(0) }
             }
         }
     }

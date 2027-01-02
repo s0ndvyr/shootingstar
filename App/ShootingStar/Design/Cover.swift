@@ -28,17 +28,19 @@ final class Cover {
 /// Finds the cover of a song. Songs without one have the picture made from their name.
 struct CoverPicture<Content: View>: View {
     let track: Track?
+    /// Without the symbol, for a disc that has its hub there.
+    var plain = false
     @ViewBuilder let content: (Cover?) -> Content
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
     @State private var cover: Cover?
     var body: some View {
-        content(cover).task(id: "\(track?.artwork ?? "") \(track?.title ?? "") \(w.look)") {
+        content(cover).task(id: "\(track?.artwork ?? "") \(track?.title ?? "") \(w.look) \(plain)") {
             guard let track else { cover = nil; return }
             var i: UIImage?
             if let n = track.artwork { i = app.artwork.cached(n, .card); if i == nil { i = await app.artwork.image(n, .card) } }
             if Task.isCancelled { return }
-            if i == nil { i = Pictures.picture("cover \(track.title) \(w.look)", 2, opaque: true) { CoverDrawing(seed: track.title, glyph: track.source == .recording ? .mic : .song, big: true).frame(width: 260, height: 260).environment(\.world, w) } }
+            if i == nil { i = Pictures.picture("cover \(track.title) \(w.look) \(plain)", 2, opaque: true) { CoverDrawing(seed: track.title, glyph: plain ? nil : track.source == .recording ? .mic : .song, big: true).frame(width: 260, height: 260).environment(\.world, w) } }
             cover = i.map { Cover($0) }
         }
     }

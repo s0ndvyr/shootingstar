@@ -145,14 +145,18 @@ final class FlowTests: AppCase {
             becomes(p, i == 1 ? "-" : "+", "point \(i) moved"); XCTAssertNotEqual(value(p).split(separator: ",").first, before.split(separator: ",").first, "Sideways changes the frequency")
         }
         shot("eq-moved")
-        // Exact numbers.
-        id("eq-section-0").tap(); let f = id("eq-number-Frequency"); see(f); f.tap(); f.typeText("58\n"); becomes(id("eq-point-0"), "58 Hz", "typed frequency")
-        let gain = id("eq-number-Gain"); gain.tap(); gain.typeText("12\n"); becomes(id("eq-point-0"), "+12.0 dB", "typed gain"); shot("eq-typed")
-        id("eq-section-on").tap(); becomes(id("eq-point-0"), "Off", "section off"); id("eq-section-on").tap()
+        // Exact numbers, below the graph. Swipes start at the edge, where no point can be caught.
+        func reach(_ e: XCUIElement) {
+            for _ in 0..<8 where !e.exists || e.frame.maxY > bar.frame.minY - 12 { let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.6)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: 0, dy: -160)), withVelocity: .slow, thenHoldForDuration: 0.1) }
+            still(e)
+        }
+        reach(id("eq-section-0")); id("eq-section-0").tap(); let f = id("eq-number-Frequency"); see(f); reach(f); f.tap(); f.typeText("58\n"); becomes(id("eq-point-0"), "58 Hz", "typed frequency")
+        let gain = id("eq-number-Gain"); reach(gain); gain.tap(); gain.typeText("12\n"); becomes(id("eq-point-0"), "+12.0 dB", "typed gain"); shot("eq-typed")
+        reach(id("eq-section-on")); id("eq-section-on").tap(); becomes(id("eq-point-0"), "Off", "section off"); id("eq-section-on").tap()
         // Other pages and back: the sound stays and so does the music.
         for n in ["library", "home", "studio"] { id("nav-\(n)").tap(); Thread.sleep(forTimeInterval: 0.6) }
         see(id("eq-point-0"), 8); becomes(id("eq-point-0"), "58 Hz, +12.0 dB", "after other pages"); XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
-        id("eq-section-reset").tap(); becomes(id("eq-point-0"), "90 Hz, 0 dB", "one section reset"); XCTAssertFalse(value(id("eq-point-1")).contains(", 0 dB"), "The others stay")
+        reach(id("eq-section-reset")); id("eq-section-reset").tap(); becomes(id("eq-point-0"), "90 Hz, 0 dB", "one section reset"); XCTAssertFalse(value(id("eq-point-1")).contains(", 0 dB"), "The others stay")
     }
 
     func testStudioTabs() {

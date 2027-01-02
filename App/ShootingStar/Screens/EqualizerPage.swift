@@ -23,7 +23,7 @@ struct SoundTab: View {
                     Chips(EqualizerMode.allCases, selection: Binding(get: { eq.mode }, set: { open($0) })) { switch $0 { case .parametric: "Parametric"; case .simple: "Simple"; case .bands: "8 Bands" } }
                     TextButton(eq.enabled ? "On" : "Off", active: eq.enabled) { glide { $0.enabled.toggle() } }.accessibilityLabel("Equalizer").accessibilityValue(eq.enabled ? "On" : "Off").accessibilityIdentifier("eq-on")
                 }
-                if eq.mode == .parametric, let i = section { readout(eq, i) }
+                if eq.mode == .parametric, let i = section { values(eq.sections[i]) }
                 graph(d, eq)
                 switch eq.mode { case .parametric: sections(d, eq); case .simple: simple(d, eq); case .bands: bands(d, eq) }
                 LevelStrip(explains: true)
@@ -47,8 +47,8 @@ struct SoundTab: View {
 
     private func graph(_ d: SoundDesk, _ eq: EqualizerSettings) -> some View {
         VStack(spacing: 6) {
-            EQGraph(desk: d, player: app.player, selected: eq.mode == .parametric ? $section : $band, spectrum: spectrum).frame(height: eq.mode == .parametric ? 240 : 200)
-                .background { SurfaceView(w.eq.grid == .scope && w.id != .retroTech ? .rounded(8) : .rounded(10), Material(.solid(w.panel.material.fill.average.mix(w.dark ? .black : .white, 0.22)), edge: .solid(w.palette.line), 1)) }
+            EQGraph(desk: d, player: app.player, selected: eq.mode == .parametric ? $section : $band, spectrum: spectrum).frame(height: eq.mode == .parametric ? 220 : 200)
+                .background { SurfaceView(w.eq.grid == .scope && w.id != .retroTech ? .rounded(8) : .rounded(10), Material(.solid(w.well), edge: .solid(w.palette.line), 1)) }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             HStack(spacing: 14) {
                 HStack(spacing: 6) { Capsule().fill(w.eq.line.style).frame(width: 16, height: 3); Text(d.profile.bypassed ? "Equalizer, bypassed" : eq.enabled ? "Equalizer" : "Equalizer, off").voice(.caption).inked(.soft) }
@@ -61,6 +61,18 @@ struct SoundTab: View {
     }
 
     // MARK: Parametric
+
+    /// What the point under the finger is set to, right above the graph.
+    private func values(_ b: EqualizerBand) -> some View {
+        HStack(spacing: 12) {
+            FilterGlyph(kind: b.kind).stroke(w.palette.panelInk.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).frame(width: 20, height: 10)
+            if b.enabled {
+                Text(Format.hz(b.frequency)).contentTransition(.numericText(value: b.frequency)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(Format.db(b.gainDB)).contentTransition(.numericText(value: b.gainDB)).frame(maxWidth: .infinity)
+                Text("Q " + String(format: "%.2f", b.shownQ)).contentTransition(.numericText(value: b.shownQ)).frame(maxWidth: .infinity, alignment: .trailing)
+            } else { Text("\(b.kind.title) is off").frame(maxWidth: .infinity, alignment: .leading) }
+        }.voice(.numeral, size: 15).inked().lineLimit(1).minimumScaleFactor(0.7).frame(minHeight: 20).accessibilityHidden(true)
+    }
 
     private func readout(_ eq: EqualizerSettings, _ i: Int) -> some View {
         let b = eq.sections[i]
@@ -93,6 +105,7 @@ struct SoundTab: View {
             }
         }
         if let i = section {
+            readout(eq, i)
             let b = eq.sections[i], at = EqualizerSettings.defaultSections[i], path = \EqualizerSettings.sections[i]
             WorldSlider("Frequency", bind(d, path.appending(path: \.frequency)), in: EqualizerSettings.frequencyRange, reset: at.frequency, log: true, format: Format.hz)
             WorldSlider("Gain", bind(d, path.appending(path: \.gainDB)), in: EqualizerSettings.gainRange, reset: 0, centre: 0, step: 0.1, format: Format.db)
@@ -141,6 +154,11 @@ struct SoundTab: View {
     }
 }
 
+private extension World {
+    /// The ground of graphs and number fields. On glass it darkens what is behind, so curves keep their contrast.
+    var well: RGBA { let f = panel.material.fill.average; return id.isStyle && f.a < 0.6 ? RGBA.black.alpha(0.3) : f.mix(dark ? .black : .white, 0.22) }
+}
+
 /// A value that can be typed. Anything that is not a number leaves it as it was.
 struct NumberBox: View {
     let label: String, value: Double, range: ClosedRange<Double>, format: (Double) -> String, set: (Double) -> Void
@@ -161,7 +179,7 @@ struct NumberBox: View {
             }.frame(minHeight: 24)
         }
         .padding(.vertical, 6).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 50)
-        .background { SurfaceView(.rounded(9), Material(.solid(w.panel.material.fill.average.mix(w.dark ? .black : .white, 0.22)), edge: .solid(typing ? w.palette.accent : w.palette.line), typing ? 2 : 1)) }
+        .background { SurfaceView(.rounded(9), Material(.solid(w.well), edge: .solid(typing ? w.palette.accent : w.palette.line), typing ? 2 : 1)) }
         .contentShape(Rectangle()).onTapGesture { typing = true }
         .onChange(of: typing) { _, now in
             if !now, let v = NumberEntry.value(text) { Haptics.tick(); set(v.clamped(to: range)) }

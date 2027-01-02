@@ -92,7 +92,7 @@ struct LevelStrip: View {
                         }
                     }.frame(height: 7)
                     Text(peak < -50 ? "−∞" : String(format: "%.1f dB", peak)).voice(.numeral).inked(.soft).frame(width: 62, alignment: .trailing)
-                    Button { app.player.clearClip() } label: { HStack(spacing: 5) { Circle().fill(app.player.clipped ? RGBA(0xe5383b).color : w.palette.line.color).frame(width: 9, height: 9); Text("Peak").voice(.caption).inked(.soft) }.frame(minHeight: 44) }.buttonStyle(.plain).accessibilityLabel("Level exceeded full scale before the limiter").accessibilityValue(app.player.clipped ? "Yes. Tap to clear" : "No")
+                    Button { app.player.clearClip() } label: { HStack(spacing: 5) { Circle().fill(!app.player.clipped ? w.palette.line.color : app.player.sound.profile.limiter.enabled ? RGBA(0xf0b03c).color : RGBA(0xe5383b).color).frame(width: 9, height: 9); Text("Peak").voice(.caption).inked(.soft) }.frame(minHeight: 44) }.buttonStyle(.plain).accessibilityLabel(app.player.sound.profile.limiter.enabled ? "Peaks reached the limiter" : "Peaks were cut off").accessibilityValue(app.player.clipped ? "Yes. Tap to clear" : "No")
                 }
                 if explains {
                     Text(!app.player.sound.profile.limiter.enabled ? "The limiter is off. Loud boosts can distort." : less < 0.1 ? "Limiter resting" : String(format: "Limiter holds back %.1f dB", less) + (less > 6 ? ". This song has no room for more." : ""))

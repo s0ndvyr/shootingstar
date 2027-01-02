@@ -9,6 +9,8 @@ def group(n):
     return n if w[0] in ("scroll", "open", "close", "player", "settle") else " ".join(w[:1] + ([w[2]] if w[0] == "page" else []))
 first = max((r for v in runs.values() for r in v), key=lambda r: len(r["phases"]))
 print(f"{first['device']}, {first['system']}, {first['hertz']} Hz, {first['songs']} songs")
+# A group is an average, so it may only hold steps that every build has.
+shared = set.intersection(*({p["name"] for r in v for p in r["phases"]} for v in runs.values()))
 names = []
 for p in first["phases"]:
     for g in (group(p["name"]), p["name"]):
@@ -16,7 +18,7 @@ for p in first["phases"]:
 def stat(rs, n, key):
     out = []
     for r in rs:
-        ps = [p for p in r["phases"] if p["name"] == n] or [p for p in r["phases"] if group(p["name"]) == n]
+        ps = [p for p in r["phases"] if p["name"] == n] or [p for p in r["phases"] if group(p["name"]) == n and p["name"] in shared]
         if not ps: continue
         if key == "worst": out.append(statistics.median(p["worst"] for p in ps))
         elif key == "each": out.append(sum(p["main"] for p in ps) / max(1, sum(p["frames"] for p in ps)))
