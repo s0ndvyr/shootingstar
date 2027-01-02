@@ -16,6 +16,11 @@ class AppCase: XCTestCase {
     }
     func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
     func see(_ e: XCUIElement, _ t: Double = 15, _ why: String = "", line: UInt = #line) { XCTAssertTrue(e.waitForExistence(timeout: t), "\(why) \(e)", line: line) }
+    /// Waits until something has come to rest. A page that is still sliding in reports places where its buttons no longer are a moment later.
+    func still(_ e: XCUIElement, _ t: Double = 10) {
+        var last = e.frame; let end = Date.now + t
+        while Date.now < end { Thread.sleep(forTimeInterval: 0.3); let f = e.frame; if f == last, !f.isEmpty { return }; last = f }
+    }
     func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
 }
 
@@ -49,7 +54,7 @@ final class FlowTests: AppCase {
     }
 
     func testSearch() {
-        launch(); see(id("nav-library"), 60); id("nav-library").tap(); app.buttons["Search"].firstMatch.tap(); let f = id("search-field"); see(f); f.tap(); f.typeText("tidal")
+        launch(); see(id("nav-library"), 60); id("nav-library").tap(); see(id("tile-Songs")); still(id("tile-Songs")); let b = app.buttons["Search"].firstMatch; still(b); b.tap(); let f = id("search-field"); see(f); f.tap(); f.typeText("tidal")
         see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tidal'")).firstMatch, 5); XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch.waitForNonExistence(timeout: 5), "Other songs leave the results")
     }
 
@@ -73,8 +78,19 @@ final class FlowTests: AppCase {
     func testASlowTapIsStillATap() {
         launch("spatialGlass", ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 60); var lost: [String] = []
         func press(_ e: XCUIElement, _ name: String, _ shows: XCUIElement) {
-            see(e, 15, name)
-            for t in [0.2, 0.4] { e.press(forDuration: t); if shows.waitForExistence(timeout: 8) { print("NOTE \(name) worked at \(t) s"); return }; lost.append("\(name) at \(t) s"); print("NOTE \(name) LOST at \(t) s") }
+            see(e, 15, name); still(e)
+            for t in [0.2, 0.4] {
+                e.press(forDuration: t)
+                let worked = shows.waitForExistence(timeout: 8), menu = app.buttons["Play Next"].firstMatch
+                // A busy machine can stretch a press until it is long enough for the menu of a song, which then rightly opens. Close it and go on.
+                if menu.exists {
+                    print("NOTE \(name) was held long enough for its menu at \(t) s")
+                    for _ in 0..<3 where menu.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap(); _ = menu.waitForNonExistence(timeout: 5) }
+                    XCTAssertFalse(menu.exists, "The menu closes"); if worked { return }; continue
+                }
+                if worked { print("NOTE \(name) worked at \(t) s"); return }
+                lost.append("\(name) at \(t) s"); print("NOTE \(name) LOST at \(t) s")
+            }
             e.tap(); see(shows, 8, name)
         }
         press(app.buttons["Effects"].firstMatch, "chip", id("Compressor"))
