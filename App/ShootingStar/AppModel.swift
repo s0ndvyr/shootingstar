@@ -103,7 +103,7 @@ final class AppModel {
         StartupLog.enter(.recovery); notice = await library.recover(); launched = true
         StartupLog.enter(.profile); await player.sound.load()
         StartupLog.enter(.session); await player.restore()
-        StartupLog.enter(.running)
+        StartupLog.enter(.running); Touches.begin()
     }
 
     // MARK: Moving around

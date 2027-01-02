@@ -45,6 +45,12 @@ final class Frames: NSObject {
 final class Touches: UIGestureRecognizer, UIGestureRecognizerDelegate {
     private static weak var watcher: Touches?
     private static var last = -Double.infinity, down = false
+    /// The first touches of a launch go into the startup log. If a tap ever does nothing, that tells whether it reached the app at all.
+    private static var told = 0
+    private static func tell(_ s: String) { if told < 12 { told += 1; StartupLog.note("touch: \(s)") } }
+
+    /// Starts watching the window on screen.
+    static func begin() { if let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first { watch(w) } }
 
     static func watch(_ w: UIWindow) {
         guard watcher?.view !== w else { return }
@@ -61,9 +67,9 @@ final class Touches: UIGestureRecognizer, UIGestureRecognizerDelegate {
         }
     }
     // Only ever listens: it never recognises anything and never stands in another gesture's way.
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { Self.down = true }
-    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { Self.left(); state = .failed }
-    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { Self.left(); state = .failed }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { Self.down = true; Self.tell("down") }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { Self.tell("up"); Self.left(); state = .failed }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { Self.tell("cancelled by the system"); Self.left(); state = .failed }
     override func reset() { super.reset(); if Self.down { Self.left() } }
     private static func left() { down = false; last = CACurrentMediaTime() }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
