@@ -12,7 +12,7 @@ struct RootView: View {
         @Bindable var app = app
         let w = app.world, calm = reduceMotion || app.settings.calm
         ZStack {
-            SceneView(world: w).id(w.id).transition(.opacity)
+            SceneView(world: w).id(w.id)
             w.veil.color.opacity(app.section == .home && app.path.isEmpty && !app.playerShown ? 0.5 : app.section == .worlds ? 0.7 : 1).ignoresSafeArea().allowsHitTesting(false)
             shell(w, calm)
                 .opacity(app.playerShown ? 0 : 1).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
@@ -26,7 +26,6 @@ struct RootView: View {
         .onOpenURL { app.receive($0) }
         .onChange(of: app.section) { visited.insert(app.section) }
         .onChange(of: phase) { if phase == .background { Task { await app.player.saveNow() } } }
-        .animation(.easeInOut(duration: calm ? 0.2 : 0.8), value: w.id)
     }
 
     @ViewBuilder private func shell(_ w: World, _ calm: Bool) -> some View {
@@ -45,12 +44,13 @@ struct RootView: View {
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 14)
                 }.ignoresSafeArea(edges: .horizontal)
             }
-        switch w.nav.place {
-        case .top: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .top, spacing: 0) { NavBar().zIndex(5) }
-        case .leading: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .leading, spacing: 0) { NavBar() }
-        case .trailing: pages.safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }.safeAreaInset(edge: .trailing, spacing: 0) { NavBar() }
-        default: pages.safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: w.nav.place == .floating ? 10 : 6) { MiniPlayer(); NavBar() } }
-        }
+        // One structure for every place the navigation can be in. With a branch for each, a change of world threw all pages away.
+        let place = w.nav.place, below = place != .top && place != .leading && place != .trailing
+        pages
+            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: place == .floating ? 10 : 6) { MiniPlayer(); if below { NavBar() } } }
+            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if place == .top { NavBar() } }.zIndex(5) }
+            .safeAreaInset(edge: .leading, spacing: 0) { VStack(spacing: 0) { if place == .leading { NavBar() } } }
+            .safeAreaInset(edge: .trailing, spacing: 0) { VStack(spacing: 0) { if place == .trailing { NavBar() } } }
     }
 }
 

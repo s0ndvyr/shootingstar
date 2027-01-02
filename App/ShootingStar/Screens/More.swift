@@ -68,7 +68,7 @@ struct WorldsScreen: View {
                 Text(c.rawValue).voice(.heading).inked().accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 16) {
                     ForEach(World.all.filter { $0.collection == c }) { x in
-                        Button { Haptics.thud(); app.settings.world = x.id } label: { Preview(world: x, chosen: x.id == w.id) }.buttonStyle(.plain)
+                        Button { Haptics.thud(); app.enter(x.id) } label: { Preview(world: x, chosen: x.id == w.id) }.buttonStyle(.plain)
                             .accessibilityElement(children: .ignore).accessibilityLabel(x.name).accessibilityHint(x.tagline).accessibilityAddTraits(x.id == w.id ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("world-\(x.id.rawValue)")
                     }
                 }

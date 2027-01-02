@@ -12,10 +12,14 @@ env:
 jobs:
   app:
     name: Unit tests
-    if: ${{ !contains(github.event.head_commit.message, '[profile]') }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      # Before the simulator starts: some of these have time limits, and a booting simulator takes the whole machine.
+      - name: StarCore tests
+        run: |
+          cd Packages/StarCore; swift test > core.log 2>&1 && R=0 || R=$?
+          grep -E "error:|Executed|20k tracks" core.log | sed "s#$PWD/##" | tail -60; rm core.log; exit $R
       - name: Build
         run: &build |
           set -o pipefail
@@ -24,9 +28,6 @@ jobs:
           xcodebuild build-for-testing -project App/ShootingStar.xcodeproj -scheme ShootingStar -destination "$SIM" CODE_SIGNING_ALLOWED=NO -derivedDataPath build/dd > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | sed "s#$PWD/##" | head -150; exit 1; }
           grep -E "warning:" build.log | grep "$PWD" | sort -u | sed "s#$PWD/##" | head -40 || true
-      - name: StarCore tests
-        run: |
-          cd Packages/StarCore && swift test 2>&1 | grep -vE "^\[|passed \(|started at|Compiling" | tail -40; exit ${PIPESTATUS[0]}
       - name: Unit tests
         if: always()
         run: |
@@ -201,6 +202,7 @@ jobs:
           git worktree add -q build/base $BASE; mkdir -p build/apps
           # The same measuring code in both, whatever it was back then.
           for F in Smoothness Demo; do cp App/ShootingStar/Support/$F.swift build/base/App/ShootingStar/Support/; done
+          grep -q "func enter(" build/base/App/ShootingStar/AppModel.swift || echo 'extension AppModel { func enter(_ w: WorldID) { settings.world = w } }' >> build/base/App/ShootingStar/Support/Demo.swift
           build() {
             (cd "$1" && xcodebuild build -project App/ShootingStar.xcodeproj -scheme ShootingStar -configuration Debug -destination "$SIM" -derivedDataPath "$GITHUB_WORKSPACE/build/dd-$2" \
               CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s ENABLE_TESTABILITY=NO) > "build-$2.log" 2>&1 \

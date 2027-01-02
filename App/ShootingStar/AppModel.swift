@@ -105,6 +105,11 @@ final class AppModel {
     func open(_ r: Route, in s: Section) { withWorldAnimation { section = s; if stacks[s]?.last != r { stacks[s, default: []].append(r) }; playerShown = false } }
     func back() { withWorldAnimation { _ = stacks[section]?.popLast() } }
     func go(_ s: Section) { withWorldAnimation { if s == section { stacks[s] = [] } else { section = s } } }
+    /// Changes the world the way a listener sees it: the old one dissolves into the new one.
+    func enter(_ w: WorldID) {
+        guard w != settings.world else { return }
+        Dissolve.over(isCalm ? 0.2 : 0.8) { settings.world = w }
+    }
     func withWorldAnimation(_ f: () -> Void) { withAnimation(world.animation(calm: isCalm), f) }
     var isCalm: Bool { settings.calm || UIAccessibility.isReduceMotionEnabled }
 

@@ -6,6 +6,16 @@ import XCTest
 /// Names in the theme data that only the device can confirm.
 @MainActor
 final class LookTests: XCTestCase {
+    /// Worlds change at once beneath a picture of the old one, and the picture goes away by itself, also when changes overlap.
+    func testDissolveChangesAtOnceAndLeavesNothingBehind() async throws {
+        let w = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first), before = w.subviews.count
+        var done = 0
+        for n in 1...3 { Dissolve.over(0.2) { done += 1 }; XCTAssertEqual(done, n); XCTAssertLessThanOrEqual(w.subviews.count, before + 1, "Pictures do not pile up") }
+        XCTAssertFalse(Dissolve.cover?.isUserInteractionEnabled ?? true, "Touches reach the new world during the change")
+        for _ in 0..<300 where w.subviews.count > before { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(w.subviews.count, before); XCTAssertNil(Dissolve.cover)
+    }
+
     func testEveryTypefaceExists() {
         Fonts.register()
         for w in World.all { for f in [w.type.display, w.type.body, w.type.numeral] { if let n = f.family { XCTAssertFalse(UIFont.fontNames(forFamilyName: n).isEmpty && UIFont(name: n, size: 12) == nil, "\(w.name): \(n)") } } }

@@ -70,7 +70,7 @@ final class Smoothness: NSObject {
         }
         for round in 1...2 {
             for w in worlds {
-                await measure("switch \(w.rawValue)", 1) { app.settings.world = w }
+                await measure("switch \(w.rawValue)", 1) { app.enter(w) }
                 if round == 1 { await measure("idle \(w.rawValue)", 1) }
             }
             memory.append(Self.footprint)

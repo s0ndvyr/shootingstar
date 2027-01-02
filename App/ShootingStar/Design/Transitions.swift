@@ -1,6 +1,43 @@
 import StarThemes
 import SwiftUI
 
+/// One world dissolving into the next.
+///
+/// Animating the change itself would lay out and draw the whole page again for every frame of it. Instead a picture of the old world stays
+/// on top while the new one is built once beneath it, and then fades. The fade is carried out by the system, so it stays even while the
+/// app is busy.
+@MainActor
+enum Dissolve {
+    private(set) static weak var cover: UIView?
+
+    static func over(_ seconds: Double, _ change: () -> Void) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let w = scenes.compactMap(\.keyWindow).first, let c = w.snapshotView(afterScreenUpdates: false) else { change(); return }
+        // A change during a change: the new picture already shows the old one half gone.
+        let last = cover
+        c.isUserInteractionEnabled = false; c.accessibilityElementsHidden = true; c.frame = w.bounds; c.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        w.addSubview(c); last?.removeFromSuperview(); cover = c
+        var t = Transaction(); t.disablesAnimations = true; withTransaction(t, change)
+        Task {
+            // Two frames later the new world is on screen, however long it took to build.
+            await Frames.pass(2)
+            UIView.animate(withDuration: seconds, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) { c.alpha = 0 } completion: { _ in c.removeFromSuperview() }
+        }
+    }
+}
+
+/// Waits for the screen to be drawn a number of times.
+@MainActor
+final class Frames: NSObject {
+    private var left: Int, done: CheckedContinuation<Void, Never>?
+    private init(_ n: Int) { left = n }
+    static func pass(_ n: Int) async {
+        let f = Frames(n)
+        await withCheckedContinuation { c in f.done = c; CADisplayLink(target: f, selector: #selector(tick)).add(to: .main, forMode: .common) }
+    }
+    @objc private func tick(_ l: CADisplayLink) { left -= 1; if left <= 0 { l.invalidate(); done?.resume(); done = nil } }
+}
+
 /// How one page gives way to another in each world.
 struct EntranceModifier: ViewModifier, Animatable {
     let kind: Entrance

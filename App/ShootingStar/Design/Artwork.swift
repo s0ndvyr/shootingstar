@@ -13,6 +13,8 @@ struct ArtworkView: View {
     @Environment(\.world) private var w
     @Environment(AppModel.self) private var app
     @State private var image: UIImage?
+    /// The name whose picture was looked for and is not there.
+    @State private var without: String?
 
     private var border: Double { let b = w.frame.width; return look == .row ? min(b, 2.5) : look == .card ? min(b, 7) : b * 1.25 }
     private var figure: Figure {
@@ -23,6 +25,8 @@ struct ArtworkView: View {
 
     var body: some View {
         let shape = FigureShape(figure), size: ArtworkStore.Size = look == .row ? .row : look == .card ? .card : .full
+        // A cover that is in memory is there from the first frame, so a list does not draw a stand-in for every row it scrolls in.
+        let shown = name.flatMap { app.artwork.cached($0, size) } ?? image
         GeometryReader { g in
             ZStack {
                 if let s = w.frame.shadow, look != .row {
@@ -30,7 +34,7 @@ struct ArtworkView: View {
                 }
                 if border > 0 { shape.fill(w.frame.border.style) }
                 Group {
-                    if let image { Image(uiImage: image).resizable().scaledToFill() } else { GeneratedCover(seed: seed, glyph: glyph, big: look != .row) }
+                    if let shown { Image(uiImage: shown).resizable().scaledToFill() } else if let name, without != name { w.palette.accent.mix(w.palette.second, 0.5).color } else { GeneratedCover(seed: seed, glyph: glyph, big: look != .row) }
                 }
                 .frame(width: max(0, g.size.width - border * 2), height: max(0, g.size.height - border * 2 - polaroid))
                 .clipShape(shape)
@@ -45,7 +49,8 @@ struct ArtworkView: View {
             guard let name else { image = nil; return }
             if let c = app.artwork.cached(name, size) { image = c; return }
             if size == .full, let c = app.artwork.cached(name, .card) { image = c }
-            image = await app.artwork.image(name, size) ?? image
+            let i = await app.artwork.image(name, size)
+            if let i { image = i } else if image == nil, !Task.isCancelled { without = name }
         }
         .accessibilityHidden(true)
     }
@@ -58,7 +63,7 @@ struct ArtworkView: View {
             case .diagonal(let a): shape.fill(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.15), location: 0.42), .init(color: .clear, location: 0.425)], startPoint: .topLeading, endPoint: .bottomTrailing)).padding(border)
             default: EmptyView()
             }
-            OrnamentView(kind: w.frame.ornament, hero: look == .hero)
+            if ![.none, .sleeve, .cap, .window].contains(w.frame.ornament) { OrnamentView(kind: w.frame.ornament, hero: look == .hero) }
         }
     }
 }
