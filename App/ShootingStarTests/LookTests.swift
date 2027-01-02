@@ -22,12 +22,6 @@ final class LookTests: XCTestCase {
                     .mask { Rectangle().padding(-80).overlay { if v.hollow { f.fill(.black).blendMode(.destinationOut) } }.compositingGroup() }
             }
         }
-        func pixels<V: View>(_ v: V, _ s: CGSize) throws -> [UInt8] {
-            let r = ImageRenderer(content: ZStack { Color(white: 0.6); v.frame(width: s.width, height: s.height) }.frame(width: s.width + 160, height: s.height + 160)); r.scale = 2
-            let i = try XCTUnwrap(r.cgImage), w = i.width, h = i.height; var b = [UInt8](repeating: 0, count: w * h * 4)
-            let c = try XCTUnwrap(CGContext(data: &b, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); return b
-        }
         var seen = Set<String>(), worst = (0.0, 0, "")
         for w in World.all {
             var all: [(Figure, Shadow?, Bool, Double, CGSize)] = [(w.panel.figure, w.panel.material.shadow, w.panel.material.fill.average.a < 0.98, 0.5, CGSize(width: 340, height: 210))]
@@ -44,5 +38,47 @@ final class LookTests: XCTestCase {
         }
         XCTAssertGreaterThan(seen.count, 30)
         print("stem shadows: \(seen.count) compared, worst average difference \(worst.0) of 255, largest \(worst.1), in \(worst.2)")
+    }
+
+    private func pixels<V: View>(_ v: V, _ s: CGSize) throws -> [UInt8] {
+        let r = ImageRenderer(content: ZStack { Color(white: 0.6); v.frame(width: s.width, height: s.height) }.frame(width: s.width + 160, height: s.height + 160)); r.scale = 2
+        let i = try XCTUnwrap(r.cgImage), w = i.width, h = i.height; var b = [UInt8](repeating: 0, count: w * h * 4)
+        let c = try XCTUnwrap(CGContext(data: &b, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); return b
+    }
+
+    /// Texture and gloss are filled into their shape instead of being masked by it. The result must be the same picture.
+    func testSurfacesLookAsTheyDidWithMasks() throws {
+        struct Masked: View {
+            let figure: Figure, m: Material
+            var body: some View {
+                let shape = FigureShape(figure)
+                ZStack {
+                    shape.fill(m.fill.style)
+                    if let t = TextureTile.image(m.texture) { Rectangle().fill(ImagePaint(image: t, scale: 0.5)).clipShape(shape) }
+                    switch m.gloss {
+                    case .top(let a):
+                        GeometryReader { g in
+                            let s = g.size
+                            Ellipse().fill(LinearGradient(colors: [.white.opacity(a), .white.opacity(a * 0.12)], startPoint: .top, endPoint: .bottom))
+                                .frame(width: s.width * 1.04, height: min(s.height * 0.56, 90)).offset(x: -s.width * 0.02, y: -min(s.height * 0.09, 14))
+                        }.clipShape(FigureShape(figure, inset: max(1, m.edgeWidth)))
+                    case .half(let a): GeometryReader { g in Rectangle().fill(.white.opacity(a)).frame(height: g.size.height / 2) }.clipShape(FigureShape(figure, inset: m.edgeWidth))
+                    case .diagonal(let a): shape.fill(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.25), location: 0.38), .init(color: .clear, location: 0.385), .init(color: .clear, location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    case .edge(let a): FigureShape(figure, inset: m.edgeWidth + 0.5).strokeBorder(LinearGradient(colors: [.white.opacity(a), .clear], startPoint: .top, endPoint: .center), lineWidth: 1.5)
+                    case .none: EmptyView()
+                    }
+                    if let e = m.edge { shape.strokeBorder(e.style, lineWidth: m.edgeWidth) }
+                }
+            }
+        }
+        for w in World.all {
+            for (f, m, s) in [(w.panel.figure, w.panel.material, CGSize(width: 340, height: 210)), (w.button.figure, w.button.material, CGSize(width: 54, height: 54)), (w.primary.figure, w.primary.material, CGSize(width: 64, height: 64)), (w.tile.figure, w.tile.material, CGSize(width: 38, height: 38))] {
+                var m = m; m.shadow = nil; m.blur = false
+                let a = try pixels(Masked(figure: f, m: m), s), b = try pixels(SurfaceView(f, m).environment(\.world, w), s); XCTAssertEqual(a.count, b.count)
+                let d = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }, mean = Double(d) / Double(a.count)
+                XCTAssertLessThan(mean, 1, "\(w.name) \(f)")
+            }
+        }
     }
 }

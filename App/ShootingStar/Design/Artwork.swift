@@ -54,8 +54,8 @@ struct ArtworkView: View {
     @ViewBuilder private func overlay(_ shape: FigureShape, _ s: CGSize) -> some View {
         if look != .row {
             switch w.frame.gloss {
-            case .top(let a): LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.2), location: 0.48), .init(color: .clear, location: 0.485)], startPoint: .top, endPoint: .bottom).clipShape(shape).padding(border)
-            case .diagonal(let a): LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.15), location: 0.42), .init(color: .clear, location: 0.425)], startPoint: .topLeading, endPoint: .bottomTrailing).clipShape(shape).padding(border)
+            case .top(let a): shape.fill(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.2), location: 0.48), .init(color: .clear, location: 0.485)], startPoint: .top, endPoint: .bottom)).padding(border)
+            case .diagonal(let a): shape.fill(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.15), location: 0.42), .init(color: .clear, location: 0.425)], startPoint: .topLeading, endPoint: .bottomTrailing)).padding(border)
             default: EmptyView()
             }
             OrnamentView(kind: w.frame.ornament, hero: look == .hero)
@@ -133,26 +133,32 @@ struct GeneratedCover: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.seed == b.seed && a.glyph == b.glyph && a.big == b.big }
     var body: some View {
         let h = seed.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }, p = w.palette
-        ZStack {
+        let mac = w.id == .macintosh
+        GeometryReader { size in
             Canvas { c, s in
-                var d = Dice(h)
-                let base = p.accent.mix(p.second, d(0, 1)), other = p.second.mix(p.accent, d(0, 0.6)), deep = base.mix(.black, 0.35), lit = other.mix(.white, 0.55), r = CGRect(origin: .zero, size: s)
-                if w.id == .macintosh {
-                    c.fill(Path(r), with: .color(.white)); let n = 16, u = s.width / Double(n)
-                    for y in 0..<n { for x in 0..<n where (Double(y) / Double(n)) > d.next() * 1.15 { c.fill(Path(CGRect(x: Double(x) * u, y: Double(y) * u, width: u + 0.2, height: u + 0.2)), with: .color(.black)) } }
-                    return
-                }
-                c.fill(Path(r), with: .linearGradient(Gradient(colors: [lit, base, deep].map(\.color)), startPoint: CGPoint(x: s.width * d(0, 0.4), y: 0), endPoint: CGPoint(x: s.width * d(0.6, 1), y: s.height)))
-                switch Int(h >> 9) % 4 {
-                case 0: for i in 0..<6 { let q = s.width * (1.1 - Double(i) * 0.17), x = s.width * 0.5, y = s.height * d(0.45, 0.75); c.fill(Path(ellipseIn: CGRect(x: x - q / 2, y: y - q / 2, width: q, height: q)), with: .color((i % 2 == 0 ? lit : base).alpha(0.3).color)) }
-                case 1: for i in 0..<7 { var q = Path(); let y = s.height * (0.15 + Double(i) * 0.14), a = s.height * d(0.03, 0.13); q.move(to: CGPoint(x: 0, y: y)); q.addCurve(to: CGPoint(x: s.width, y: y), control1: CGPoint(x: s.width * 0.3, y: y - a * 3), control2: CGPoint(x: s.width * 0.7, y: y + a * 3)); c.stroke(q, with: .color(lit.alpha(0.55).color), lineWidth: s.width * d(0.006, 0.035)) }
-                case 2: for _ in 0..<5 { let q = s.width * d(0.3, 0.8); var g = c; g.translateBy(x: s.width * d(0, 1), y: s.height * d(0, 1)); g.rotate(by: .radians(d(0, 3))); g.fill(Path(w.button.figure.path(x: -q / 2, y: -q / 2, w: q, h: q)), with: .color((d.next() < 0.5 ? lit : deep).alpha(0.32).color)) }
-                default: for i in 0..<9 { let a = Double(i) * .pi * 2 / 9 + d(0, 0.2); var q = Path(); q.move(to: CGPoint(x: s.width / 2, y: s.height)); q.addLine(to: CGPoint(x: s.width / 2 + cos(a) * s.width * 1.5, y: s.height + sin(a) * s.height * 1.5)); q.addLine(to: CGPoint(x: s.width / 2 + cos(a + 0.34) * s.width * 1.5, y: s.height + sin(a + 0.34) * s.height * 1.5)); q.closeSubpath(); c.fill(q, with: .color(lit.alpha(0.4).color)) }
-                }
+                paint(c, s, h, p)
+                // The symbol and its shadow belong to the same picture, so nothing is blurred again while covers scroll past.
+                var g = c; if !mac { g.addFilter(.shadow(color: .black.opacity(0.35), radius: 4, y: 2)) }
+                if let i = g.resolveSymbol(id: 0) { g.draw(i, at: CGPoint(x: s.width / 2, y: s.height / 2)) }
+            } symbols: {
+                Icon(glyph, size: size.size.width * (big ? 0.24 : 0.36)).foregroundStyle(mac ? .black : .white).padding(mac ? 6 : 12).background(mac ? .white : .clear).tag(0)
             }
-            GeometryReader { g in
-                Icon(glyph, size: g.size.width * (big ? 0.24 : 0.36)).foregroundStyle(w.id == .macintosh ? .black : .white).padding(w.id == .macintosh ? 6 : 0).background(w.id == .macintosh ? .white : .clear).shadow(color: w.id == .macintosh ? .clear : .black.opacity(0.35), radius: 4, y: 2).frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        }
+    }
+    private func paint(_ c: GraphicsContext, _ s: CGSize, _ h: UInt64, _ p: Palette) {
+        var d = Dice(h)
+        let base = p.accent.mix(p.second, d(0, 1)), other = p.second.mix(p.accent, d(0, 0.6)), deep = base.mix(.black, 0.35), lit = other.mix(.white, 0.55), r = CGRect(origin: .zero, size: s)
+        if w.id == .macintosh {
+            c.fill(Path(r), with: .color(.white)); let n = 16, u = s.width / Double(n)
+            for y in 0..<n { for x in 0..<n where (Double(y) / Double(n)) > d.next() * 1.15 { c.fill(Path(CGRect(x: Double(x) * u, y: Double(y) * u, width: u + 0.2, height: u + 0.2)), with: .color(.black)) } }
+            return
+        }
+        c.fill(Path(r), with: .linearGradient(Gradient(colors: [lit, base, deep].map(\.color)), startPoint: CGPoint(x: s.width * d(0, 0.4), y: 0), endPoint: CGPoint(x: s.width * d(0.6, 1), y: s.height)))
+        switch Int(h >> 9) % 4 {
+        case 0: for i in 0..<6 { let q = s.width * (1.1 - Double(i) * 0.17), x = s.width * 0.5, y = s.height * d(0.45, 0.75); c.fill(Path(ellipseIn: CGRect(x: x - q / 2, y: y - q / 2, width: q, height: q)), with: .color((i % 2 == 0 ? lit : base).alpha(0.3).color)) }
+        case 1: for i in 0..<7 { var q = Path(); let y = s.height * (0.15 + Double(i) * 0.14), a = s.height * d(0.03, 0.13); q.move(to: CGPoint(x: 0, y: y)); q.addCurve(to: CGPoint(x: s.width, y: y), control1: CGPoint(x: s.width * 0.3, y: y - a * 3), control2: CGPoint(x: s.width * 0.7, y: y + a * 3)); c.stroke(q, with: .color(lit.alpha(0.55).color), lineWidth: s.width * d(0.006, 0.035)) }
+        case 2: for _ in 0..<5 { let q = s.width * d(0.3, 0.8); var g = c; g.translateBy(x: s.width * d(0, 1), y: s.height * d(0, 1)); g.rotate(by: .radians(d(0, 3))); g.fill(Path(w.button.figure.path(x: -q / 2, y: -q / 2, w: q, h: q)), with: .color((d.next() < 0.5 ? lit : deep).alpha(0.32).color)) }
+        default: for i in 0..<9 { let a = Double(i) * .pi * 2 / 9 + d(0, 0.2); var q = Path(); q.move(to: CGPoint(x: s.width / 2, y: s.height)); q.addLine(to: CGPoint(x: s.width / 2 + cos(a) * s.width * 1.5, y: s.height + sin(a) * s.height * 1.5)); q.addLine(to: CGPoint(x: s.width / 2 + cos(a + 0.34) * s.width * 1.5, y: s.height + sin(a + 0.34) * s.height * 1.5)); q.closeSubpath(); c.fill(q, with: .color(lit.alpha(0.4).color)) }
         }
     }
 }

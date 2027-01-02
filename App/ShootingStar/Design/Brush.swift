@@ -34,6 +34,16 @@ extension World {
 
 extension Path {
     init(_ segs: [Seg]) {
+        // A lone rectangle or ellipse is passed on as what it is: the system clips and fills those without a mask.
+        if segs.count == 1 {
+            switch segs[0] {
+            case .rect(let x, let y, let w, let h, let r):
+                let q = CGRect(x: x, y: y, width: w, height: h), c = min(r, min(abs(w), abs(h)) / 2)
+                self = c > 0 ? Path(roundedRect: q, cornerSize: CGSize(width: c, height: c), style: .continuous) : Path(q); return
+            case .ellipse(let x, let y, let w, let h): self = Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h)); return
+            default: break
+            }
+        }
         self.init()
         func p(_ q: Pt) -> CGPoint { CGPoint(x: q.x, y: q.y) }
         for s in segs {

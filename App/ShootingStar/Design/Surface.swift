@@ -58,7 +58,7 @@ struct SurfaceView: View {
             if opaque, material.fill.average.a > 0.02, material.fill.average.a < 0.99 { shape.fill(world.palette.backdrop.color) }
             else if material.blur { shape.fill(.ultraThinMaterial).environment(\.colorScheme, world.scheme) }
             shape.fill(material.fill.style)
-            if let t = TextureTile.image(material.texture) { Rectangle().fill(ImagePaint(image: t, scale: 0.5)).clipShape(shape) }
+            if let t = TextureTile.image(material.texture) { shape.fill(ImagePaint(image: t, scale: 0.5)) }
             gloss(shape)
             if let e = material.edge { shape.strokeBorder(e.style, lineWidth: material.edgeWidth) }
             if depth > 0 { shape.fill(.black.opacity(0.12 * depth)) }
@@ -72,18 +72,25 @@ struct SurfaceView: View {
         case .none: EmptyView()
         case .top(let a):
             GeometryReader { g in
-                let s = g.size
-                Ellipse().fill(LinearGradient(colors: [.white.opacity(a), .white.opacity(a * 0.12)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: s.width * 1.04, height: min(s.height * 0.56, 90)).offset(x: -s.width * 0.02, y: -min(s.height * 0.09, 14))
-            }.clipShape(FigureShape(figure, inset: max(1, material.edgeWidth)))
+                // Filled where the glint and the surface overlap, which needs no mask.
+                let s = g.size, top = -min(s.height * 0.09, 14), tall = min(s.height * 0.56, 90), h = max(s.height, 1)
+                GlintShape(figure: figure, inset: max(1, material.edgeWidth), glint: CGRect(x: -s.width * 0.02, y: top, width: s.width * 1.04, height: tall))
+                    .fill(LinearGradient(colors: [.white.opacity(a), .white.opacity(a * 0.12)], startPoint: UnitPoint(x: 0.5, y: top / h), endPoint: UnitPoint(x: 0.5, y: (top + tall) / h)))
+            }
         case .half(let a):
-            GeometryReader { g in Rectangle().fill(.white.opacity(a)).frame(height: g.size.height / 2) }.clipShape(FigureShape(figure, inset: material.edgeWidth))
+            FigureShape(figure, inset: material.edgeWidth).fill(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a), location: 0.5), .init(color: .white.opacity(0), location: 0.5), .init(color: .white.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
         case .diagonal(let a):
             shape.fill(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(a * 0.25), location: 0.38), .init(color: .clear, location: 0.385), .init(color: .clear, location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing))
         case .edge(let a):
             FigureShape(figure, inset: material.edgeWidth + 0.5).strokeBorder(LinearGradient(colors: [.white.opacity(a), .clear], startPoint: .top, endPoint: .center), lineWidth: 1.5)
         }
     }
+}
+
+/// The part of an elliptical glint that falls on a surface.
+private struct GlintShape: Shape {
+    let figure: Figure, inset: Double, glint: CGRect
+    func path(in r: CGRect) -> Path { FigureShape(figure, inset: inset).path(in: r).intersection(Path(ellipseIn: glint)) }
 }
 
 /// A themed container with an optional title bar in the world's own style.
