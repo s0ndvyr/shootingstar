@@ -58,6 +58,15 @@ final class FlowTests: AppCase {
         see(id("nav-start"), 8, "The new world brings its own navigation"); XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
     }
 
+    /// A new world changes how a page looks, not where the listener is on it.
+    func testChangingWorldKeepsThePlaceOnThePage() {
+        launch("spatialGlass", ["-screen", "worlds"]); see(id("world-bliss"), 60); let w = id("world-liminal")
+        for _ in 0..<25 where !(w.exists && w.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(w.isHittable, "The last worlds can be reached"); w.tap()
+        let chosen = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: w); wait(for: [chosen], timeout: 20)
+        Thread.sleep(forTimeInterval: 2); shot("place-kept"); XCTAssertTrue(w.isHittable, "The list is still where it was")
+    }
+
     func testEmptyLibraryOffersAWayIn() { launch("aurora", ["-empty", "1"], fresh: true); see(app.buttons["Import Music"].firstMatch, 30); shot("empty"); app.buttons["Import Music"].firstMatch.tap(); see(app.navigationBars.firstMatch, 10, "The file browser opens") }
 
     func testStudioTabs() {

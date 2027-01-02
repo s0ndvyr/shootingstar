@@ -40,25 +40,6 @@ final class Frames: NSObject {
     @objc private func tick(_ l: CADisplayLink) { left -= 1; if left <= 0 { l.invalidate(); done?.resume(); done = nil } }
 }
 
-/// Fades a page out and then keeps it ready beside the screen.
-///
-/// The system throws away the drawings of a page that is fully transparent and has to make all of them again when it returns, in the very
-/// moment it should be moving. Out of sight but not transparent, they are kept and cost no drawing.
-struct Parked: ViewModifier, Animatable {
-    /// 0 is in place, 1 is away.
-    var t: Double
-    init(_ away: Bool) { t = away ? 1 : 0 }
-    var animatableData: Double { get { t } set { t = newValue } }
-    func body(content: Content) -> some View {
-        let away = t >= 1 && !Lab.off.contains("park")
-        content.opacity(away ? 1 : max(0, min(1, 1 - t))).modifier(Beside(away: away).ignoredByLayout())
-    }
-    private struct Beside: GeometryEffect {
-        let away: Bool
-        func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: away ? 20_000 : 0, y: 0)) }
-    }
-}
-
 /// Knows when the screen was last touched, so that work nobody is waiting for does not get in the way of a finger.
 @MainActor
 final class Touches: UIGestureRecognizer, UIGestureRecognizerDelegate {
@@ -89,28 +70,80 @@ final class Touches: UIGestureRecognizer, UIGestureRecognizerDelegate {
 }
 
 /// How one page gives way to another in each world.
+///
+/// Every movement goes through the same chain of modifiers. With a branch for each kind, SwiftUI took the page for another page whenever
+/// the world changed: it threw away all pages visited so far, with their scroll positions, and built them again at once.
+private struct Moves: ViewModifier {
+    let kind: Entrance, t: Double
+    func body(content: Content) -> some View {
+        let k = 1 - t
+        var x = 0.0, y = 0.0, wide = 1.0, tall = 1.0, from = UnitPoint.center, spin = 0.0, turn = 0.0, alpha = 1.0, blur = 0.0, colour = 1.0
+        switch kind {
+        case .slide: x = t * 420
+        case .pop: wide = 0.6 + 0.4 * k; tall = wide; from = .bottom; alpha = k * 2
+        case .zoom: wide = 1 + 0.18 * t; tall = wide; alpha = k
+        case .fade: alpha = k
+        case .rise: y = t * 500; alpha = k * 1.6
+        case .drop: y = -t * 620; spin = t * -4
+        case .unfold: tall = max(0.02, k); from = .top; alpha = k * 4
+        case .glitch: x = t > 0 && t < 1 ? Double((Int(t * 17) % 3) - 1) * 16 * t : 0; alpha = Int(t * 13) % 2 == 0 ? k : k * 0.5; colour = 1 + t * 3
+        case .sweep: turn = t * 72; alpha = k * 2
+        case .drift: x = t * 90; y = t * 130; spin = t * 5; alpha = k; blur = t * 7
+        case .wipe, .bloom: break
+        }
+        return content.scaleEffect(x: wide, y: tall, anchor: from).offset(x: x, y: y).rotationEffect(.degrees(spin))
+            .rotation3DEffect(.degrees(turn), axis: (0, 1, 0), anchor: .leading, perspective: 0.6)
+            .saturation(colour).blur(radius: max(0, blur)).opacity(max(0, min(1, alpha)))
+    }
+}
+
+/// The opening through which a page comes into view, in the worlds that uncover pages instead of moving them.
+private struct Opening: View {
+    let kind: Entrance, t: Double
+    static func has(_ k: Entrance) -> Bool { k == .wipe || k == .bloom }
+    var body: some View {
+        let k = 1 - t
+        GeometryReader { g in
+            if kind == .wipe {
+                Path { p in let w = (g.size.width + g.size.height * 0.5) * k; p.addLines([.zero, CGPoint(x: w, y: 0), CGPoint(x: w - g.size.height * 0.5, y: g.size.height), CGPoint(x: 0, y: g.size.height)]); p.closeSubpath() }
+            } else {
+                let d = max(0, hypot(g.size.width, g.size.height) * 1.1 * k)
+                Circle().frame(width: d, height: d).position(x: g.size.width / 2, y: g.size.height / 2).blur(radius: max(0, 18 * t))
+            }
+        }.ignoresSafeArea()
+    }
+}
+
+/// For pages that are added and removed.
 struct EntranceModifier: ViewModifier, Animatable {
     let kind: Entrance
     /// 0 is in place, 1 is away.
     var t: Double
     var animatableData: Double { get { t } set { t = newValue } }
     func body(content: Content) -> some View {
-        // Never quite nothing: the system throws away the drawings of whatever is fully transparent.
-        let k = max(1 - t, 0.002)
-        switch kind {
-        case .slide: content.offset(x: t * 420)
-        case .pop: content.scaleEffect(0.6 + 0.4 * k, anchor: .bottom).opacity(min(1, k * 2))
-        case .zoom: content.scaleEffect(1 + 0.18 * t).opacity(k)
-        case .fade: content.opacity(k)
-        case .rise: content.offset(y: t * 500).opacity(min(1, k * 1.6))
-        case .drop: content.offset(y: -t * 620).rotationEffect(.degrees(t * -4))
-        case .unfold: content.scaleEffect(x: 1, y: max(0.02, k), anchor: .top).opacity(min(1, k * 4))
-        case .glitch: content.offset(x: t > 0 && t < 1 ? CGFloat((Int(t * 17) % 3) - 1) * 16 * t : 0).opacity(Int(t * 13) % 2 == 0 ? k : k * 0.5).saturation(1 + t * 3)
-        case .wipe: content.mask { GeometryReader { g in Path { p in let w = (g.size.width + g.size.height * 0.5) * k; p.addLines([.zero, CGPoint(x: w, y: 0), CGPoint(x: w - g.size.height * 0.5, y: g.size.height), CGPoint(x: 0, y: g.size.height)]); p.closeSubpath() } }.ignoresSafeArea() }
-        case .sweep: content.rotation3DEffect(.degrees(t * 72), axis: (0, 1, 0), anchor: .leading, perspective: 0.6).opacity(min(1, k * 2))
-        case .drift: content.offset(x: t * 90, y: t * 130).rotationEffect(.degrees(t * 5)).opacity(k).blur(radius: t * 7)
-        case .bloom: content.mask { GeometryReader { g in let d = hypot(g.size.width, g.size.height) * 1.1 * k; Circle().frame(width: d, height: d).position(x: g.size.width / 2, y: g.size.height / 2).blur(radius: 18 * t) }.ignoresSafeArea() }
+        if Opening.has(kind) { content.mask { Opening(kind: kind, t: t) } } else { content.modifier(Moves(kind: kind, t: t)) }
+    }
+}
+
+/// For the five main pages, which stay when they are out of sight and when the world changes. Their content ends, softly, below the status
+/// bar and where the mini player and navigation begin, so nothing shows through those. An opening is part of the same mask.
+struct PageEntrance: ViewModifier, Animatable {
+    let kind: Entrance
+    var t: Double
+    /// Hard edges, for the world that has nothing soft.
+    let hard: Bool
+    var animatableData: Double { get { t } set { t = newValue } }
+    func body(content: Content) -> some View {
+        content.modifier(Moves(kind: kind, t: t)).opacity(max(0, min(1, 1 - t))).mask {
+            if Opening.has(kind), t != 0 { edges.mask { Opening(kind: kind, t: t) } } else { edges }
         }
+    }
+    private var edges: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: hard ? 0 : 8)
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: hard ? 0 : 14)
+        }.ignoresSafeArea(edges: .horizontal)
     }
 }
 

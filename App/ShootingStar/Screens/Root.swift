@@ -15,7 +15,7 @@ struct RootView: View {
             SceneView(world: w).id(w.id)
             w.veil.color.opacity(app.section == .home && app.path.isEmpty && !app.playerShown ? 0.5 : app.section == .worlds ? 0.7 : 1).ignoresSafeArea().allowsHitTesting(false)
             shell(w, calm)
-                .modifier(Parked(app.playerShown)).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
+                .opacity(app.playerShown ? 0 : 1).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
             if app.playerShown { PlayerScreen().transition(w.entrance(calm: calm)).zIndex(2) }
             NoticeView().zIndex(3)
         }
@@ -32,18 +32,12 @@ struct RootView: View {
         let pages = ZStack {
             ForEach(Section.allCases.filter { visited.contains($0) || $0 == app.section }) { s in
                 let on = s == app.section
-                SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0)).modifier(EntranceModifier(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1)).modifier(Parked(!on))
+                SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .modifier(PageEntrance(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1, hard: w.id == .macintosh))
                     .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Content ends below the status bar and where the mini player and navigation begin, so nothing shows through them.
-            .mask { if Lab.off.contains("mask") { Rectangle().ignoresSafeArea() } else {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 8)
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: w.id == .macintosh ? 0 : 14)
-                }.ignoresSafeArea(edges: .horizontal) }
-            }
         // One structure for every place the navigation can be in. With a branch for each, a change of world threw all pages away.
         let place = w.nav.place, below = place != .top && place != .leading && place != .trailing
         HStack(spacing: 0) {
@@ -110,10 +104,10 @@ private struct SectionStack: View {
     var body: some View {
         let path = app.stacks[section] ?? []
         ZStack {
-            root.environment(\.onScreen, active && path.isEmpty).modifier(Parked(!path.isEmpty)).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
+            root.environment(\.onScreen, active && path.isEmpty).opacity(path.isEmpty ? 1 : 0).allowsHitTesting(path.isEmpty).accessibilityHidden(!path.isEmpty)
             ForEach(Array(path.enumerated()), id: \.offset) { i, r in
                 let top = i == path.count - 1
-                RouteView(route: r).environment(\.onScreen, active && top).modifier(Parked(!top)).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
+                RouteView(route: r).environment(\.onScreen, active && top).opacity(top ? 1 : 0).allowsHitTesting(top).accessibilityHidden(!top).offset(x: top ? pull : 0).transition(w.entrance(calm: calm)).zIndex(Double(i + 1))
             }
         }
         .overlay(alignment: .leading) {
