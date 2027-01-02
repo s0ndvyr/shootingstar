@@ -29,26 +29,26 @@ struct RootView: View {
     }
 
     @ViewBuilder private func shell(_ w: World, _ calm: Bool) -> some View {
-        let pages = ZStack {
-            ForEach(Section.allCases.filter { visited.contains($0) || $0 == app.section }) { s in
-                let on = s == app.section
-                SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .modifier(PageEntrance(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1, hard: w.id == .macintosh))
-                    .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
+        // The pages lie over an empty area and have no say in its size. If the screen is measured by its pages, a list that loads rows while
+        // it is being measured changes the answer, and the system measures again without end.
+        let pages = Color.clear.overlay {
+            ZStack {
+                ForEach(Section.allCases.filter { visited.contains($0) || $0 == app.section }) { s in
+                    let on = s == app.section
+                    SectionStack(section: s, active: on && !app.playerShown).modifier(HeldWorld(visible: on, turn: Section.allCases.firstIndex(of: s) ?? 0))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .modifier(PageEntrance(kind: calm ? .fade : w.motion.entrance, t: on ? 0 : 1, hard: w.id == .macintosh))
+                        .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
+                }
             }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
         // One structure for every place the navigation can be in. With a branch for each, a change of world threw all pages away.
         let place = w.nav.place, below = place != .top && place != .leading && place != .trailing
-        HStack(spacing: 0) {
-            VStack(spacing: 0) { if place == .leading { NavBar() } }.layoutPriority(1).zIndex(4)
-            VStack(spacing: 0) {
-                VStack(spacing: 0) { if place == .top { NavBar() } }.layoutPriority(1).zIndex(5)
-                pages
-                VStack(spacing: place == .floating ? 10 : 6) { MiniPlayer(); if below { NavBar() } }.layoutPriority(1).zIndex(4)
-            }
-            VStack(spacing: 0) { if place == .trailing { NavBar() } }.layoutPriority(1).zIndex(4)
-        }
+        pages
+            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: place == .floating ? 10 : 6) { MiniPlayer(); if below { NavBar() } } }
+            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if place == .top { NavBar() } }.zIndex(5) }
+            .safeAreaInset(edge: .leading, spacing: 0) { VStack(spacing: 0) { if place == .leading { NavBar() } } }
+            .safeAreaInset(edge: .trailing, spacing: 0) { VStack(spacing: 0) { if place == .trailing { NavBar() } } }
     }
 }
 
