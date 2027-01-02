@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.2 (3)
+
+### Fixed
+- **Choosing a song in Files did nothing.** The app now asks Files for a copy instead of permission to read the original in place, and an import can no longer end without a result or a reason. See [BUILD_STATUS.md](BUILD_STATUS.md).
+- A song opened from another app while Shooting Star is still starting waits for the library instead of racing it.
+- A copy that arrives incomplete is refused, and a first import that was interrupted is recovered at the next start.
+- Storage counts again whenever the library changes.
+
+### Faster, looking the same
+- Shadows are painted once and reused instead of being blurred live.
+- Textures, gloss, covers and frames are filled into their shape instead of being cut out with a mask.
+- The playing position redraws only the clock and the progress line, not the whole player.
+- After a change of world, pages out of sight follow once the transition is over.
+- Home builds its shelves as they scroll into view.
+- ProMotion iPhones are allowed more than 60 frames per second.
+
+### Added
+- *Settings › About › Smoothness test* measures frame rates on the iPhone itself.
+- CI imports through the real Files picker, and measures the old and the new build side by side.
+
 ## 1.0.1 (2)
 
 ### Fixed

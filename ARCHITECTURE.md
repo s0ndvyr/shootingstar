@@ -19,6 +19,7 @@
 3. **One chain for listening and exporting.** `Renderer` runs the same `DSPChain` in `AVAudioEngine`'s offline mode. A test compares both.
 4. **Worlds are data.** A `World` value describes colours, materials, shapes, type, scenery, navigation, layouts, controls and motion. Views interpret it. The audio side does not import `StarThemes`.
 5. **Nothing heavy on the main thread.** Import, hashing, waveform analysis, sorting, duplicate search, thumbnails, rendering and separation run elsewhere.
+6. **Files arrive as copies.** `FilePicker` asks for copies, because permission to read a file in place depends on how the app was signed. Every choice ends in a result or a reason.
 
 ## Playback
 
@@ -76,6 +77,14 @@ On launch `Library.recover()`:
 - `Scene*.swift`: scenery as display lists. Each scene has a base drawn once and live parts drawn per frame.
 
 `App/ShootingStar/Design` interprets them: `SceneView`, `SurfaceView`, `PanelView`, `NavBar`, `ArtworkView`, `WaveView`, `VisualizerView`, `EQGraph`, `Transitions`. Tests check text contrast in every world and that no two worlds share a structure.
+
+What keeps them cheap to draw:
+
+- `Shade` paints a shadow once as a picture and stretches it. `LookTests` compares it with a live blur in every world. Use it instead of `.blur` or `.shadow` on anything that scrolls.
+- Fill a shape with a texture or gradient; do not clip a rectangle to it. A custom clip costs an extra pass in every frame.
+- `player.clock` changes five times a second. Read it only in small views of its own, such as `PlayedLine`.
+- `HeldWorld` keeps hidden pages in their old world until a change of world has played out.
+- `Smoothness` walks through the app and measures it. CI compares two builds with it; *Settings › About* runs it on a phone.
 
 `World` is an immutable class on purpose. Every view holds the current one, and as a structure it needed more stack than an iPhone has. Keep large values out of views for the same reason; `Tools/ci/check_binary.py` watches for it.
 

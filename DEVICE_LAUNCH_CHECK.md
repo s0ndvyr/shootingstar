@@ -17,6 +17,30 @@ Sign the IPA, install it, then:
 
 Step 1 tests a fresh start, steps 6 and 7 existing data.
 
+## Importing
+
+A simulator cannot show how Files treats an app that somebody signed again, so these count most.
+
+| # | Do this | Passes when |
+|---|---|---|
+| 1 | Library › Import, pick one song from *On My iPhone*, tap Open | "Import Finished, 1 song added", and the song plays |
+| 2 | Pick several songs at once, in different formats | The number added is right |
+| 3 | Pick a song from iCloud Drive that is not downloaded yet | It waits for the download, then adds the song |
+| 4 | Open a folder in the picker and tap Open without choosing anything in it | Its songs arrive, in folders of the same names |
+| 5 | Import a song you already have | It is named as already in your library |
+| 6 | Close the app from the app switcher and open it again | The songs are still there and play |
+| 7 | Library › Storage | *Music* is about the size of what you imported |
+| 8 | In Files, hold a song, tap Share and choose Shooting Star | The song is added |
+| 9 | Export a song and save it to Files | The file is there and plays |
+
+If one fails, send the startup log (below). Lines that start with `files:` say whether the picker opened, whether it answered, and what happened to each file. They hold no names.
+
+## Smoothness
+
+1. Turn off Low Power Mode, which limits every app's frame rate.
+2. Scroll Home and a long song list, open and close the player, and change worlds, in Liminal above all.
+3. Run *Settings › About › Smoothness test* and share the result. It lists frames per second and the longest wait for every step.
+
 ## If it closes
 
 Every launch writes its steps to a file as they happen, so the last lines show where it stopped.
