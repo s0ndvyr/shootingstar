@@ -29,7 +29,7 @@ struct WorldButtonStyle: ButtonStyle {
                     if press == .ripple, p { FigureShape(control.figure).stroke(control.ink.color.opacity(0.35), lineWidth: 2).scaleEffect(1.25) }
                 }
             }
-            .shadow(color: press == .glow && p ? control.material.fill.average.color : .clear, radius: 14)
+            .modifier(Glow(color: press == .glow ? control.material.fill.average.color : nil, on: p))
             .offset(y: press == .sink && p ? min(control.material.shadow?.y ?? 2, 5) : 0)
             .scaleEffect(calm ? 1 : press == .squash && p ? 0.88 : press == .ripple && p ? 0.94 : 1)
             .rotationEffect(.degrees(!calm && press == .tilt && p ? -7 : 0))
@@ -37,6 +37,12 @@ struct WorldButtonStyle: ButtonStyle {
             .animation(calm ? nil : p ? .easeOut(duration: 0.07) : .spring(duration: 0.4, bounce: press == .squash ? 0.55 : 0.3), value: p)
             .contentShape(Rectangle())
     }
+}
+
+/// Light around a pressed button, in worlds whose buttons glow. Elsewhere not even an empty shadow is set up.
+private struct Glow: ViewModifier {
+    let color: Color?, on: Bool
+    func body(content: Content) -> some View { if let color { content.shadow(color: on ? color : .clear, radius: 14) } else { content } }
 }
 
 enum Role { case normal, primary, tile }

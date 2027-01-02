@@ -32,29 +32,34 @@ final class ShadePainter {
     private final class Box { let key: Key, image: UIImage; init(_ k: Key, _ i: UIImage) { key = k; image = i } }
     private var made: [Key: Box] = [:], order: [Key] = [], bytes = 0
 
-    /// How much of each corner has a shape of its own; nil when the outline cannot be stretched.
-    private static func corner(_ f: Figure, _ s: CGSize) -> CGSize? {
+    /// How much of each end has a shape of its own, across and down; nil where the outline cannot be stretched.
+    private static func ends(_ f: Figure, _ s: CGSize) -> (Double?, Double?) {
+        let m = min(s.width, s.height)
         switch f {
-        case .rect: .zero
-        // Continuous corners reach about half again as far as their radius.
-        case .rounded(let r): min(r, min(s.width, s.height) / 2) * 3.1 < min(s.width, s.height) ? CGSize(width: r * 1.55, height: r * 1.55) : nil
-        case .chamfer(let c): CGSize(width: c, height: c)
-        case .notched(let c): CGSize(width: 2 * c, height: 2 * c)
-        case .plaque(let c): CGSize(width: c, height: c)
-        default: nil
+        case .rect: return (0, 0)
+        // Continuous corners reach about half again as far as their radius, and change shape where they nearly meet.
+        case .rounded(let r): let c = min(r, m / 2) * 1.55; return m > 2 * c ? (c, c) : s.width > s.height ? (c, nil) : (nil, c)
+        case .capsule: return s.width > s.height ? (m * 0.78, nil) : (nil, m * 0.78)
+        case .chamfer(let c), .plaque(let c): return m > 2 * c ? (c, c) : (nil, nil)
+        case .notched(let c): return m > 4 * c ? (2 * c, 2 * c) : (nil, nil)
+        default: return (nil, nil)
         }
     }
 
     func picture(_ v: Shade, _ s: CGSize, _ scale: Double) -> (UIImage, EdgeInsets?) {
-        let e = v.reach
-        var size = CGSize(width: (s.width * 2).rounded() / 2, height: (s.height * 2).rounded() / 2), caps: EdgeInsets?
-        if let c = Self.corner(v.figure, s) {
-            // The blur of one corner must have faded out before the stretched part begins.
-            let a = (c.width + 3 * v.sigma + abs(v.x)).rounded(.up) + 1, b = (c.height + 3 * v.sigma + abs(v.y)).rounded(.up) + 1
-            if s.width >= 2 * a + 2, s.height >= 2 * b + 2 {
-                size = CGSize(width: 2 * a + 2, height: 2 * b + 2); caps = EdgeInsets(top: e + b, leading: e + a, bottom: e + b, trailing: e + a)
-            }
+        let e = v.reach, (across, down) = Self.ends(v.figure, s)
+        /// One direction: the length to paint and how much of each end must not be stretched.
+        func plan(_ length: Double, _ end: Double?, _ shift: Double) -> (Double, Double) {
+            // The blur of one end must have faded out before the stretched part begins.
+            if let end { let n = (end + 3 * v.sigma + abs(shift)).rounded(.up) + 1; if length >= 2 * n + 2 { return (2 * n + 2, e + n) } }
+            // Otherwise nearby sizes share a picture, so a surface that grows or shrinks is not painted anew for every frame.
+            let step = length > 120 ? 4.0 : length > 60 ? 2 : 0.5
+            return (max(step, (length / step).rounded() * step), 0)
         }
+        let (w, a) = plan(s.width, across, v.x), (h, b) = plan(s.height, down, v.y), size = CGSize(width: w, height: h)
+        let caps = a > 0 || b > 0 ? EdgeInsets(top: b, leading: a, bottom: b, trailing: a) : nil
+        // A wide blur holds no fine detail; only the cut-out edge does.
+        let scale = !v.hollow && v.sigma >= 4 ? 1 : scale
         let k = Key(figure: v.figure, color: v.color, sigma: v.sigma, x: v.x, y: v.y, hollow: v.hollow, w: size.width, h: size.height, scale: scale)
         if let b = made[k] { return (b.image, caps) }
         let i = Self.paint(v, size, scale); made[k] = Box(k, i); order.append(k); bytes += Self.cost(i)
