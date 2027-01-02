@@ -212,11 +212,20 @@ struct AboutScreen: View {
     private static let licences = Bundle.main.url(forResource: "Licenses", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
     @State private var legal = false
     @Environment(AppModel.self) private var app
+    private func test() {
+        guard !Smoothness.running else { return }
+        let app = app
+        Task {
+            let r = await Smoothness.run(app), u = app.paths.work.appending(path: "Smoothness.txt")
+            do { try Smoothness.text(r).write(to: u, atomically: true, encoding: .utf8); app.share(u) } catch { app.problem = error.localizedDescription }
+        }
+    }
     var body: some View {
         let i = Bundle.main.infoDictionary
         Page("About") {
             PanelView("Shooting Star", glyph: .info) { VStack(alignment: .leading, spacing: 8) { Text("Version \(i?["CFBundleShortVersionString"] as? String ?? "–") (\(i?["CFBundleVersion"] as? String ?? "–"))").voice(.body).inked(); Text("A private place for your music. No account, no ads, no tracking, and nothing leaves this iPhone unless you export or share it.").voice(.body).inked(.soft) } }
             PanelView("Startup log", glyph: .notes) { VStack(alignment: .leading, spacing: 10) { Text("Technical notes about the last ten launches, to find out why the app closed. It holds no song names. Also in the Files app, under Shooting Star.").voice(.caption).inked(.soft); TextButton("Share Startup Log", wide: true) { app.share(StartupLog.url) } } }
+            PanelView("Smoothness test", glyph: .stats) { VStack(alignment: .leading, spacing: 10) { Text("Walks through the pages and all 24 worlds by itself for about two minutes and measures how evenly the screen keeps up. Leave the iPhone alone meanwhile. Nothing is sent anywhere unless you share the result.").voice(.caption).inked(.soft); TextButton("Start Test", wide: true) { test() } } }
             PanelView("Stem separation", glyph: .stems) { Text("Uses the Spleeter 4-stem model by Deezer Research, converted to Core ML. MIT License, © 2019-present Deezer SA.").voice(.body).inked() }
             PanelView("Typefaces", glyph: .notes) { Text("Orbitron, VT323, Pixelify Sans, Fredoka, Caveat, Pinyon Script, Cinzel, Syne, IM FELL English, Almendra, Chakra Petch and Quicksand, each under the SIL Open Font License 1.1.").voice(.body).inked() }
             PanelView("Licences", glyph: .notes) { VStack(alignment: .leading) { TextButton(legal ? "Hide Full Text" : "Show Full Text", wide: true) { legal.toggle() }; if legal { Text(Self.licences).font(.system(.caption, design: .monospaced)).inked().textSelection(.enabled) } } }

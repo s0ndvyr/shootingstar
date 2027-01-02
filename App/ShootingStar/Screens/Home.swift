@@ -85,7 +85,7 @@ struct HomeScreen: View {
 
     // Overlapping windows, each a real place.
     private func windows(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        LazyVStack(alignment: .leading, spacing: 16) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
                 desktop("Songs", .song) { app.open(.songs) }; desktop("Albums", .album) { app.open(.albums) }; desktop("Folders", .folder) { app.open(.containers(.folder)) }; desktop("Import", .importFile) { app.chooseFiles() }
             }
@@ -104,7 +104,7 @@ struct HomeScreen: View {
     }
 
     private func bento(_ s: [HomeShelf]) -> some View {
-        VStack(spacing: 14) {
+        LazyVStack(spacing: 14) {
             if let first = s.first, let hero = first.cards.first {
                 HStack(alignment: .top, spacing: 14) {
                     PanelView { VStack(alignment: .leading, spacing: 8) { Text("New").voice(.caption).inked(.accent); CardView(card: hero) } }.frame(maxWidth: .infinity)
@@ -128,7 +128,7 @@ struct HomeScreen: View {
 
     // One work at a time, with a label beside it.
     private func gallery(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 30) {
+        LazyVStack(alignment: .leading, spacing: 30) {
             ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
                 VStack(alignment: .leading, spacing: 6) {
                     heading(h)
@@ -151,7 +151,7 @@ struct HomeScreen: View {
 
     // Entries with pictures pasted left and right.
     private func journal(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
+        LazyVStack(alignment: .leading, spacing: 20) {
             ForEach(s) { h in
                 PanelView(h.title, glyph: h.glyph) {
                     VStack(spacing: 14) {
@@ -198,7 +198,7 @@ struct HomeScreen: View {
 
     // A table of contents.
     private func ledger(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        LazyVStack(alignment: .leading, spacing: 16) {
             ForEach(s) { h in
                 PanelView(h.title, glyph: h.glyph, padded: false) {
                     VStack(spacing: 0) {
@@ -222,7 +222,7 @@ struct HomeScreen: View {
 
     // Nothing lines up, on purpose.
     private func scatter(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 26) {
+        LazyVStack(alignment: .leading, spacing: 26) {
             ForEach(Array(s.enumerated()), id: \.element.id) { k, h in
                 heading(h).padding(.leading, [0.0, 42, 14, 70][k % 4])
                 let big = Array(h.cards.prefix(4)), rest = Array(h.cards.dropFirst(4))
@@ -241,7 +241,7 @@ struct HomeScreen: View {
 
     // Instruments and big keys.
     private func console(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        LazyVStack(alignment: .leading, spacing: 16) {
             PanelView("System", glyph: .sound) {
                 VStack(spacing: 12) {
                     HStack(spacing: 8) { readout(app.library.snapshot.songs.count, "Songs"); readout(app.library.shelves.albums.count, "Albums"); readout(app.library.shelves.artists.count, "Artists") }
@@ -267,7 +267,7 @@ struct HomeScreen: View {
 
     // Shelves step down the hillside.
     private func terrace(_ s: [HomeShelf]) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
+        LazyVStack(alignment: .leading, spacing: 18) {
             ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
                 let step = Double(i % 4) * 15
                 VStack(alignment: .leading, spacing: 0) {

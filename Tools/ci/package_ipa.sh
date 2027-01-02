@@ -11,6 +11,9 @@ IPA="$OUT/ShootingStar-$VERSION-$BUILD-${SHA:0:7}-unsigned.ipa"
 [ "$(get CFBundleSupportedPlatforms:0)" = iPhoneOS ] || { echo "not a device build"; exit 1; }
 lipo -archs "$APP/$EXE" | grep -qx arm64 || { echo "wrong architecture"; exit 1; }
 get UIBackgroundModes | grep -q audio; get NSMicrophoneUsageDescription > /dev/null
+[ "$(get CADisableMinimumFrameDurationOnPhone)" = true ] || { echo "animations would be held to 60 frames per second"; exit 1; }
+# The code that takes songs from Files must be in this very binary.
+for M in "files: picker answered" "files: picker closed WITHOUT an answer" "files: import begins"; do grep -qa "$M" "$APP/$EXE" || { echo "import code missing: $M"; exit 1; }; done
 [ -d "$APP/StemSeparator.mlmodelc" ] || { echo "separation model missing"; exit 1; }
 [ "$(ls "$APP" | grep -c '\.ttf$')" -ge 12 ] || { echo "typefaces missing"; exit 1; }
 [ -f "$APP/Assets.car" ] || { echo "icon missing"; exit 1; }

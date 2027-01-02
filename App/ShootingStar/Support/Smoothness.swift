@@ -9,6 +9,12 @@ final class Smoothness: NSObject {
     struct Phase: Codable { var name: String, seconds: Double, frames: Int, late: Double, worst: Double, main: Double, process: Double }
     struct Report: Codable { var device: String, system: String, hertz: Int, songs: Int, build: String, memory: [Int], phases: [Phase] }
 
+    /// The figures in words, for a person to read and pass on.
+    static func text(_ r: Report) -> String {
+        let rows = r.phases.map { p in p.name.padding(toLength: max(32, p.name.count), withPad: " ", startingAt: 0) + String(format: "%4.0f frames/s   longest wait %4.0f ms   app's own work %3.0f%%", Double(p.frames) / max(p.seconds, 0.001), p.worst, p.main / max(p.seconds, 0.001) / 10) }
+        return (["Shooting Star \(r.build), \(r.device), \(r.system)", "Screen: up to \(r.hertz) frames/s. Songs: \(r.songs). Low Power Mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled ? "on" : "off"). Memory in MB: \(r.memory.map(String.init).joined(separator: ", "))", ""] + rows).joined(separator: "\n")
+    }
+
     private(set) static var running = false
     private let app: AppModel
     private var link: CADisplayLink?
