@@ -18,9 +18,48 @@ final class LookTests: XCTestCase {
 
     func testEveryTypefaceExists() {
         Fonts.register()
-        for w in World.all { for f in [w.type.display, w.type.body, w.type.numeral] { if let n = f.family { XCTAssertFalse(UIFont.fontNames(forFamilyName: n).isEmpty && UIFont(name: n, size: 12) == nil, "\(w.name): \(n)") } } }
+        for w in World.all + World.styles { for f in [w.type.display, w.type.body, w.type.numeral] { if let n = f.family { XCTAssertFalse(UIFont.fontNames(forFamilyName: n).isEmpty && UIFont(name: n, size: 12) == nil, "\(w.name): \(n)") } } }
     }
-    func testEverySymbolExists() { for g in Glyph.allCases { XCTAssertNotNil(UIImage(systemName: g.symbol), "\(g): \(g.symbol)") } }
+    func testEverySymbolExists() {
+        for g in Glyph.allCases { XCTAssertNotNil(UIImage(systemName: g.symbol), "\(g): \(g.symbol)") }
+        for w in World.all + World.styles { for (g, n) in w.icons.overrides { XCTAssertNotNil(UIImage(systemName: n), "\(w.name) \(g): \(n)") } }
+    }
+
+    /// New listeners meet Studio. Nobody who already had the app finds it changed.
+    func testStudioGreetsNewListenersOnly() throws {
+        func fresh() -> Paths { let r = FileManager.default.temporaryDirectory.appending(path: "look-\(UUID().uuidString)", directoryHint: .isDirectory); return Paths(root: r.appending(path: "root", directoryHint: .isDirectory), caches: r.appending(path: "caches", directoryHint: .isDirectory)) }
+        func store() -> UserDefaults { let n = "look-\(UUID().uuidString)"; addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: n) }; return UserDefaults(suiteName: n)! }
+        let p = fresh(), d = store()
+        XCTAssertEqual(try AppModel(paths: p, defaults: d).world.id, .studio)
+        XCTAssertEqual(try AppModel(paths: p, defaults: d).world.id, .studio, "Also the second time, when its folders exist")
+        // 1.0.2 wrote no settings until one was changed.
+        let old = fresh(); try old.prepare(); XCTAssertEqual(try AppModel(paths: old, defaults: store()).world.id, .spatialGlass)
+        let chosen = store(); chosen.set(Data(#"{"world":"bliss","calm":true}"#.utf8), forKey: "settings")
+        let m = try AppModel(paths: old, defaults: chosen); XCTAssertEqual(m.world.id, .bliss); XCTAssertTrue(m.settings.calm)
+    }
+
+    /// The colour reaches everything at once, is kept, and touches neither the sound nor the other looks.
+    func testAccentIsWornKeptAndStaysOutOfTheSound() throws {
+        let r = FileManager.default.temporaryDirectory.appending(path: "look-\(UUID().uuidString)", directoryHint: .isDirectory), p = Paths(root: r.appending(path: "root", directoryHint: .isDirectory), caches: r.appending(path: "caches", directoryHint: .isDirectory))
+        let n = "look-\(UUID().uuidString)", d = UserDefaults(suiteName: n)!; defer { d.removePersistentDomain(forName: n) }
+        let m = try AppModel(paths: p, defaults: d); m.player.sound.edit { $0.equalizer.sections[0].gainDB = 12 }; let sound = m.player.sound.profile
+        m.wear(.blue); XCTAssertEqual(m.world.id, .vivid); XCTAssertEqual(m.world.palette.accent, Accent.blue.color)
+        let blue = m.world; m.wear(.green); XCTAssertNotEqual(m.world, blue); XCTAssertEqual(m.world.palette.accent, Accent.green.color)
+        for w in WorldID.allCases { m.enter(w); XCTAssertEqual(m.world.id, w); XCTAssertEqual(m.player.sound.profile, sound, "\(w)") }
+        m.enter(.vivid); XCTAssertEqual(m.world.palette.accent, Accent.green.color)
+        XCTAssertEqual(try AppModel(paths: p, defaults: d).world.palette.accent, Accent.green.color, "Kept for the next launch")
+    }
+
+    /// The effects made from covers: the haze fades out at its edge, and the tone stays dark enough for white letters.
+    func testCoverEffects() {
+        for c in [UIColor.white, .red, .black, .yellow] {
+            let i = Cover(UIGraphicsImageRenderer(size: CGSize(width: 200, height: 200)).image { g in c.setFill(); g.fill(CGRect(x: 0, y: 0, width: 200, height: 200)) })
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            XCTAssertTrue(UIColor(i.tone).getRed(&r, green: &g, blue: &b, alpha: &a)); XCTAssertEqual(a, 1)
+            XCTAssertGreaterThan(RGBA.white.contrast(with: RGBA(Double(r), Double(g), Double(b))), 4.5, "\(c)")
+            XCTAssertEqual(i.haze.size.width, 120); XCTAssertEqual(i.field.size.width, 90)
+        }
+    }
 
     /// Shadows are painted once instead of blurred live. They must look the same as the blur they stand in for, in every world.
     func testPaintedShadowsMatchALiveBlur() throws {
@@ -33,7 +72,7 @@ final class LookTests: XCTestCase {
             }
         }
         var seen = Set<String>(), worst = (0.0, 0, "")
-        for w in World.all {
+        for w in World.all + World.styles {
             var all: [(Figure, Shadow?, Bool, Double, CGSize)] = []
             func clear(_ m: StarThemes.Material) -> Bool { m.fill.average.a < 0.98 }
             all.append((w.panel.figure, w.panel.material.shadow, clear(w.panel.material), 0.5, CGSize(width: 340, height: 210)))
@@ -56,7 +95,7 @@ final class LookTests: XCTestCase {
     /// Covers of songs without artwork are painted once and shown as pictures. They must be the same pictures, in every world.
     func testPaintedCoversMatchTheirDrawing() throws {
         var worst = (0.0, ""), spent = 0.0, n = 0
-        for w in World.all { for (seed, side, big) in [("Night Bus", 138.0, true), ("Paper Moons", 46.0, false), ("Hours", 138.0, true), ("Ferris", 300.0, true)] {
+        for w in World.all + World.styles { for (seed, side, big) in [("Night Bus", 138.0, true), ("Paper Moons", 46.0, false), ("Hours", 138.0, true), ("Ferris", 300.0, true)] {
             let s = CGSize(width: side, height: side)
             // Some patterns reach past the edge. The app always cuts covers to their frame, so both are cut here.
             let a = try pixels(CoverDrawing(seed: seed, glyph: .song, big: big).frame(width: side, height: side).clipped().environment(\.world, w), s); Pictures.clear()
@@ -105,7 +144,7 @@ final class LookTests: XCTestCase {
             }
         }
         var most = 0.0
-        for w in World.all {
+        for w in World.all + World.styles {
             var all: [(Figure, StarThemes.Material, CGSize)] = []
             all.append((w.panel.figure, w.panel.material, CGSize(width: 340, height: 210)))
             all.append((w.button.figure, w.button.material, CGSize(width: 54, height: 54)))

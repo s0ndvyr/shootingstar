@@ -8,7 +8,6 @@ import SwiftUI
 struct RecordScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
-    @State private var discarding = false
     var body: some View {
         @Bindable var r = app.recorder
         let live = r.phase == .recording || r.phase == .paused
@@ -20,7 +19,7 @@ struct RecordScreen: View {
                     GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(w.palette.line.color); Capsule().fill(w.slider.fill.style).frame(width: g.size.width * Double(r.level)); Capsule().fill((r.peak > 0.98 ? RGBA(0xe5383b) : w.palette.second).color).frame(width: 3).offset(x: max(0, g.size.width * Double(r.peak) - 3)) } }.frame(height: 9).accessibilityElement().accessibilityLabel("Input level").accessibilityValue("\(Int(r.level * 100)) percent")
                     HStack(spacing: 26) {
                         if live {
-                            GlyphButton(.trash, "Discard recording", size: 52) { discarding = true }
+                            GlyphButton(.trash, "Discard recording", size: 52) { app.question = Question(title: "Discard this take?", yes: "Discard") { Task { await app.recorder.discard() } } }
                             GlyphButton(r.phase == .recording ? .pause : .record, r.phase == .recording ? "Pause recording" : "Resume recording", role: .primary, size: 84) { Haptics.thud(); r.phase == .recording ? r.pause() : r.resume() }
                             GlyphButton(.check, "Save recording", size: 52) { Task { if let id = await r.finish() { app.say("Saved to your library"); if let t = app.library.snapshot.track(id) { app.player.append([t]) } } } }
                         } else {
@@ -41,7 +40,6 @@ struct RecordScreen: View {
             let takes = app.library.shelves.recordings
             if !takes.isEmpty { HStack { Text("Takes").voice(.heading).inked(); Spacer(); TextButton("All") { app.open(.recordings, in: .library) } }; TrackList(Array(takes.prefix(6)), showsArtist: false) }
         }
-        .confirmationDialog("Discard this take?", isPresented: $discarding, titleVisibility: .visible) { Button("Discard", role: .destructive) { Task { await app.recorder.discard() } } }
     }
 }
 private struct LiveWave: View {
@@ -63,8 +61,8 @@ struct WorldsScreen: View {
     @Environment(\.world) private var w
     var body: some View {
         @Bindable var app = app
-        Page("Worlds", subtitle: "24 places to listen") {
-            ForEach(WorldCollection.allCases, id: \.self) { c in
+        Page("Theme Worlds", subtitle: "24 places to listen") {
+            ForEach(WorldCollection.worlds, id: \.self) { c in
                 Text(c.rawValue).voice(.heading).inked().accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 16) {
                     ForEach(World.all.filter { $0.collection == c }) { x in
@@ -73,7 +71,6 @@ struct WorldsScreen: View {
                     }
                 }
             }
-            PanelView("Make it yours", glyph: .settings) { LookSettings() }
         }
     }
     /// A miniature built from the world's own scene, panel, type and buttons.
@@ -99,13 +96,13 @@ struct WorldsScreen: View {
     }
 }
 
-private struct LookSettings: View {
+struct LookSettings: View {
     @Environment(AppModel.self) private var app
     var body: some View {
         @Bindable var app = app
         VStack(alignment: .leading, spacing: 10) {
             Text("Player layout").voice(.label).inked(); Chips(PlayerChoice.allCases, selection: $app.settings.player) { $0.title }
-            Text("Visualizer").voice(.label).inked(); Chips([nil] + VisualizerKind.allCases.map { Optional($0) }, selection: $app.settings.visualizer) { $0?.rawValue.capitalized ?? "World’s own" }
+            Text("Visualizer").voice(.label).inked(); Chips([nil] + VisualizerKind.allCases.map { Optional($0) }, selection: $app.settings.visualizer) { $0?.rawValue.capitalized ?? "Theme’s own" }
             WorldToggle("Calm mode", "Stills scenery and shortens transitions. Reduce Motion does this automatically.", on: $app.settings.calm)
             WorldToggle("Haptics", on: $app.settings.haptics)
         }
@@ -173,7 +170,7 @@ struct SettingsScreen: View {
     var body: some View {
         @Bindable var app = app
         Page("Settings") {
-            PanelView("Appearance", glyph: .worlds) { VStack(spacing: 12) { LinkRow("World", .worlds, detail: app.world.name) { app.go(.worlds) }; LookSettings() } }
+            PanelView("Appearance", glyph: .worlds) { VStack(spacing: 12) { LinkRow("Theme", .worlds, detail: app.world.name) { app.go(.worlds) }; LookSettings() } }
             PanelView("Importing", glyph: .importFile) { WorldToggle("Keep folder structure", "Importing a folder recreates it in your library", on: $app.settings.keepFolders) }
             PanelView("Sound", glyph: .sound) { LinkRow("Equalizer and effects", .eq) { app.studioTab = .sound; app.go(.studio) } }
             PanelView("Library", glyph: .library) { VStack(spacing: 0) { LinkRow("Storage", .storage) { app.open(.storage) }; LinkRow("Duplicates", .duplicate) { app.open(.duplicates) }; LinkRow("Trash", .trash, detail: "\(app.library.snapshot.trash.count)") { app.open(.trash) }; LinkRow("Back up library database now", .check) { Task { if await app.library.perform({ try await $0.backup() }) { app.say("Backed up") } } } } }
@@ -185,7 +182,6 @@ struct SettingsScreen: View {
 struct StorageScreen: View {
     @Environment(AppModel.self) private var app
     @State private var sizes: [Int64]?
-    @State private var asking = false
     private let names = ["Music", "Artwork", "Library database", "Separated stems", "Waveforms", "Artwork thumbnails", "Temporary files"]
     var body: some View {
         Page("Storage", subtitle: "\(Format.bytes(Paths.freeSpace)) free on this iPhone") {
@@ -198,12 +194,11 @@ struct StorageScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Waveforms, thumbnails and temporary files are made again when needed. Your music is never touched.").voice(.caption).inked(.soft)
                     TextButton("Clear Caches", wide: true) { if app.importer.running { app.say("Wait until the import has finished"); return }; Task { await app.analysis.clear(); app.artwork.clearCache(); try? FileManager.default.removeItem(at: app.paths.work); try? app.paths.prepare(); await measure(); app.say("Caches cleared") } }
-                    TextButton("Delete All Separated Stems…", wide: true) { asking = true }
+                    TextButton("Delete All Separated Stems…", wide: true) { app.question = Question(title: "Delete all separated stems?", message: "You can separate songs again at any time. It takes a few minutes each.", yes: "Delete Stems") { app.player.useStems(nil); app.stems.removeAll(); Task { await measure() } } }
                 }
             }
             if !app.library.missing.isEmpty { PanelView("Missing files", glyph: .info) { Text("\(Format.count(app.library.missing.count, "song")) can’t be found on disk. Import the files again to replace them.").voice(.body).inked() } }
         }.task(id: app.library.revision) { await measure() }
-        .confirmationDialog("Delete all separated stems?", isPresented: $asking, titleVisibility: .visible) { Button("Delete Stems", role: .destructive) { app.player.useStems(nil); app.stems.removeAll(); Task { await measure() } } } message: { Text("You can separate songs again at any time. It takes a few minutes each.") }
     }
     private func measure() async { let p = app.paths; sizes = await Task.detached { [p.media, p.artwork, p.database, p.stems, p.waveforms, p.thumbnails, p.work].map(Paths.size) }.value }
 }
@@ -225,11 +220,11 @@ struct AboutScreen: View {
         Page("About") {
             PanelView("Shooting Star", glyph: .info) { VStack(alignment: .leading, spacing: 8) { Text("Version \(i?["CFBundleShortVersionString"] as? String ?? "–") (\(i?["CFBundleVersion"] as? String ?? "–"))").voice(.body).inked(); Text("A private place for your music. No account, no ads, no tracking, and nothing leaves this iPhone unless you export or share it.").voice(.body).inked(.soft) } }
             PanelView("Startup log", glyph: .notes) { VStack(alignment: .leading, spacing: 10) { Text("Technical notes about the last ten launches, to find out why the app closed. It holds no song names. Also in the Files app, under Shooting Star.").voice(.caption).inked(.soft); TextButton("Share Startup Log", wide: true) { app.share(StartupLog.url) } } }
-            PanelView("Smoothness test", glyph: .stats) { VStack(alignment: .leading, spacing: 10) { Text("Walks through the pages and all 24 worlds by itself for about two minutes and measures how evenly the screen keeps up. Leave the iPhone alone meanwhile. Nothing is sent anywhere unless you share the result.").voice(.caption).inked(.soft); TextButton("Start Test", wide: true) { test() } } }
+            PanelView("Smoothness test", glyph: .stats) { VStack(alignment: .leading, spacing: 10) { Text("Walks through the pages, all 24 worlds and the three styles by itself for about two minutes and measures how evenly the screen keeps up. Leave the iPhone alone meanwhile. Nothing is sent anywhere unless you share the result.").voice(.caption).inked(.soft); TextButton("Start Test", wide: true) { test() } } }
             PanelView("Stem separation", glyph: .stems) { Text("Uses the Spleeter 4-stem model by Deezer Research, converted to Core ML. MIT License, © 2019-present Deezer SA.").voice(.body).inked() }
             PanelView("Typefaces", glyph: .notes) { Text("Orbitron, VT323, Pixelify Sans, Fredoka, Caveat, Pinyon Script, Cinzel, Syne, IM FELL English, Almendra, Chakra Petch and Quicksand, each under the SIL Open Font License 1.1.").voice(.body).inked() }
             PanelView("Licences", glyph: .notes) { VStack(alignment: .leading) { TextButton(legal ? "Hide Full Text" : "Show Full Text", wide: true) { legal.toggle() }; if legal { Text(Self.licences).font(.system(.caption, design: .monospaced)).inked().textSelection(.enabled) } } }
-            PanelView("Worlds", glyph: .worlds) { Text("Every background, icon frame and control is drawn by the app. World names describe styles and eras; Shooting Star is not affiliated with or endorsed by any company they evoke.").voice(.body).inked() }
+            PanelView("Themes", glyph: .worlds) { Text("Every background, icon frame and control is drawn by the app. Theme names describe styles and eras; Shooting Star is not affiliated with or endorsed by any company they evoke.").voice(.body).inked() }
         }
     }
 }

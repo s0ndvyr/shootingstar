@@ -222,7 +222,6 @@ struct ContainerScreen: View {
     let id: UUID
     @Environment(AppModel.self) private var app
     @State private var selection: Set<UUID>?
-    @State private var deleting = false
     var body: some View {
         let s = app.library.snapshot
         if let c = s.container(id) {
@@ -243,9 +242,6 @@ struct ContainerScreen: View {
                     TrackList(tracks, in: c, selection: $selection)
                 }
             }
-            .confirmationDialog("Delete “\(c.name)”?", isPresented: $deleting, titleVisibility: .visible) {
-                Button("Delete \(c.kind.title)", role: .destructive) { app.back(); app.library.change { try await $0.deleteContainer(c.id) } }
-            } message: { Text(c.kind == .folder ? "Songs and folders inside move up one level. No music is deleted." : "The songs stay in your library.") }
         } else { Page("Not Found") { EmptyState(.folder, "This is gone", "It was deleted or merged.") } }
     }
     private func menu(_ c: Container, _ t: [Track]) -> some View {
@@ -257,7 +253,9 @@ struct ContainerScreen: View {
             if c.kind == .folder { Button { app.sheet = .create(.folder, parent: c.id, tracks: []) } label: { Label("New Folder Inside", systemImage: "folder.badge.plus") }; Button { app.sheet = .create(.project, parent: c.id, tracks: []) } label: { Label("New Project Inside", systemImage: "shippingbox") } }
             if c.kind == .smart || c.kind == .folder, !t.isEmpty { Button { app.sheet = .create(.playlist, parent: nil, tracks: t.map(\.id)) } label: { Label("Save as Playlist", systemImage: "music.note.list") } }
             Divider()
-            Button(role: .destructive) { deleting = true } label: { Label("Delete…", systemImage: "trash") }
+            Button(role: .destructive) {
+                app.question = Question(title: "Delete “\(c.name)”?", message: c.kind == .folder ? "Songs and folders inside move up one level. No music is deleted." : "The songs stay in your library.", yes: "Delete \(c.kind.title)") { app.back(); app.library.change { try await $0.deleteContainer(c.id) } }
+            } label: { Label("Delete…", systemImage: "trash") }
         } label: { Icon(.more).inked().frame(width: 44, height: 44) }.accessibilityLabel("\(c.kind.title) actions")
     }
 }
@@ -265,10 +263,9 @@ struct ContainerScreen: View {
 struct HistoryScreen: View {
     @Environment(AppModel.self) private var app
     @State private var events: [PlayEvent] = []
-    @State private var asking = false
     var body: some View {
         let days = Dictionary(grouping: events) { Calendar.current.startOfDay(for: $0.startedAt) }.sorted { $0.key > $1.key }
-        Page("History", actions: { if !events.isEmpty { TextButton("Clear") { asking = true } } }) {
+        Page("History", actions: { if !events.isEmpty { TextButton("Clear") { app.question = Question(title: "Clear listening history?", message: "This also resets listening statistics. Songs are not affected.", yes: "Clear") { app.library.change { try await $0.clearHistory() }; events = [] } } } }) {
             if events.isEmpty { EmptyState(.history, "No listening yet", "Songs you play show up here. History stays on this iPhone.") }
             ForEach(days, id: \.key) { d in
                 Text(d.key.formatted(date: .complete, time: .omitted)).voice(.heading, size: 17).inked()
@@ -279,7 +276,6 @@ struct HistoryScreen: View {
             }
         }
         .task(id: app.player.current?.id) { events = (try? await app.library.store.history()) ?? [] }
-        .confirmationDialog("Clear listening history?", isPresented: $asking, titleVisibility: .visible) { Button("Clear History and Stats", role: .destructive) { app.library.change { try await $0.clearHistory() }; events = [] } } message: { Text("This also resets listening statistics. Songs are not affected.") }
     }
 }
 
@@ -342,16 +338,14 @@ struct DuplicatesScreen: View {
 struct TrashScreen: View {
     @Environment(AppModel.self) private var app
     @State private var selection: Set<UUID>? = []
-    @State private var asking = false
     var body: some View {
         let t = app.library.snapshot.trash, chosen = t.filter { selection?.contains($0.id) ?? false }, scope = chosen.isEmpty ? t : chosen
         Page("Trash", subtitle: t.isEmpty ? nil : "\(Format.count(t.count, "song")) · \(Format.bytes(t.reduce(0) { $0 + $1.fileSize }))") {
             if t.isEmpty { EmptyState(.trash, "Trash is empty", "Removed songs wait here for 30 days before they are deleted for good.") } else {
                 Text("Songs are deleted for good 30 days after they arrive here.").voice(.caption).inked(.soft)
-                HStack { TextButton(chosen.isEmpty ? "Restore All" : "Restore \(chosen.count)", .undo, role: .primary, wide: true) { app.library.restore(scope.map(\.id)); selection = [] }; TextButton(chosen.isEmpty ? "Delete All…" : "Delete \(chosen.count)…", .trash, wide: true) { asking = true } }
+                HStack { TextButton(chosen.isEmpty ? "Restore All" : "Restore \(chosen.count)", .undo, role: .primary, wide: true) { app.library.restore(scope.map(\.id)); selection = [] }; TextButton(chosen.isEmpty ? "Delete All…" : "Delete \(chosen.count)…", .trash, wide: true) { app.question = Question(title: "Delete \(Format.count(scope.count, "song")) for good?", message: "The audio files are removed from this iPhone. This can’t be undone.", yes: "Delete") { let ids = scope.map(\.id); selection = []; Task { await app.library.erase(ids) } } } }
                 TrackList(t, selection: $selection)
             }
         }
-        .confirmationDialog("Delete \(Format.count(scope.count, "song")) for good?", isPresented: $asking, titleVisibility: .visible) { Button("Delete", role: .destructive) { let ids = scope.map(\.id); selection = []; Task { await app.library.erase(ids) } } } message: { Text("The audio files are removed from this iPhone. This can’t be undone.") }
     }
 }

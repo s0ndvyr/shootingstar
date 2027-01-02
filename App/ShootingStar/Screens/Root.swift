@@ -12,12 +12,13 @@ struct RootView: View {
         @Bindable var app = app
         let w = app.world, calm = reduceMotion || app.settings.calm
         ZStack {
-            SceneView(world: w).id(w.id)
+            SceneView(world: w).id(w.look)
             w.veil.color.opacity(app.section == .home && app.path.isEmpty && !app.playerShown ? 0.5 : app.section == .worlds ? 0.7 : 1).ignoresSafeArea().allowsHitTesting(false)
             shell(w, calm)
                 .opacity(app.playerShown ? 0 : 1).allowsHitTesting(!app.playerShown).accessibilityHidden(app.playerShown)
             if app.playerShown { PlayerScreen().transition(w.entrance(calm: calm)).zIndex(2) }
             NoticeView().zIndex(3)
+            QuestionView().zIndex(4)
         }
         .environment(\.world, w).environment(\.calm, calm)
         .preferredColorScheme(w.scheme).tint(w.palette.accent.color)
@@ -71,7 +72,7 @@ private struct HeldWorld: ViewModifier {
         // What the system hands down for light and dark is set here too, or it would reach every page at once, and the visible one a second time.
         content.environment(\.world, mine).environment(\.colorScheme, mine.scheme).tint(mine.palette.accent.color)
             .onChange(of: visible) { held = w }
-            .task(id: w.id) {
+            .task(id: w.look) {
                 if held != nil, !visible { await Touches.calm(1.2 + 0.4 * Double(turn)) }
                 if !Task.isCancelled { held = w }
             }
@@ -106,7 +107,7 @@ private struct SectionStack: View {
     }
 
     @ViewBuilder private var root: some View {
-        switch section { case .home: HomeScreen(); case .library: LibraryScreen(); case .studio: StudioScreen(); case .record: RecordScreen(); case .worlds: WorldsScreen() }
+        switch section { case .home: HomeScreen(); case .library: LibraryScreen(); case .studio: StudioScreen(); case .record: RecordScreen(); case .worlds: AppearanceScreen() }
     }
 }
 
@@ -119,7 +120,7 @@ struct RouteView: View {
         case .albums: AlbumsScreen(); case .artists: ArtistsScreen(); case .album(let id): AlbumScreen(id: id); case .artist(let id): ArtistScreen(id: id)
         case .containers(let k): ContainersScreen(kind: k); case .container(let id): ContainerScreen(id: id)
         case .history: HistoryScreen(); case .search: SearchScreen(); case .stats: StatsScreen(); case .duplicates: DuplicatesScreen(); case .trash: TrashScreen()
-        case .storage: StorageScreen(); case .settings: SettingsScreen(); case .about: AboutScreen()
+        case .storage: StorageScreen(); case .settings: SettingsScreen(); case .about: AboutScreen(); case .worlds: WorldsScreen()
         }
     }
 }
@@ -179,6 +180,32 @@ private struct NoticeView: View {
             }
             Spacer()
         }.animation(.spring(duration: 0.35), value: app.problem).animation(.spring(duration: 0.35), value: app.notice)
+    }
+}
+
+/// Something that cannot be taken back, asked in the world's own hand.
+struct Question: Identifiable {
+    let id = UUID()
+    var title: String, message = "", yes: String
+    var action: @MainActor () -> Void
+}
+private struct QuestionView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.world) private var w
+    var body: some View {
+        ZStack {
+            if let q = app.question {
+                Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity).onTapGesture { app.question = nil }.accessibilityHidden(true)
+                PanelView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(q.title).voice(.heading).inked().accessibilityAddTraits(.isHeader)
+                        if !q.message.isEmpty { Text(q.message).voice(.body).inked(.soft) }
+                        HStack(spacing: 10) { TextButton("Cancel", wide: true) { app.question = nil }.accessibilityIdentifier("question-no"); TextButton(q.yes, role: .primary, wide: true) { app.question = nil; q.action() }.accessibilityIdentifier("question-yes") }.padding(.top, 4)
+                    }
+                }
+                .background { FigureShape(w.panel.figure).fill(w.palette.backdrop.color) }.padding(28).transition(.scale(scale: 0.94).combined(with: .opacity)).accessibilityAddTraits(.isModal).accessibilityAction(.escape) { app.question = nil }
+            }
+        }.animation(.spring(duration: 0.28, bounce: 0.1), value: app.question?.id)
     }
 }
 

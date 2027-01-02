@@ -8,12 +8,12 @@ import UniformTypeIdentifiers
 enum Section: String, CaseIterable, Codable, Identifiable {
     case home, library, studio, record, worlds
     var id: String { rawValue }
-    var title: String { switch self { case .home: "Home"; case .library: "Library"; case .studio: "Studio"; case .record: "Record"; case .worlds: "Worlds" } }
+    var title: String { switch self { case .home: "Home"; case .library: "Library"; case .studio: "Studio"; case .record: "Record"; case .worlds: "Themes" } }
     var glyph: Glyph { switch self { case .home: .home; case .library: .library; case .studio: .studio; case .record: .record; case .worlds: .worlds } }
 }
 
 enum Route: Hashable {
-    case songs, albums, singles, artists, favorites, added, history, recordings, search, stats, duplicates, trash, storage, settings, about
+    case songs, albums, singles, artists, favorites, added, history, recordings, search, stats, duplicates, trash, storage, settings, about, worlds
     case containers(ContainerKind), container(UUID), album(String), artist(String)
 }
 
@@ -23,11 +23,13 @@ enum Sheet: Identifiable, Hashable {
 }
 
 enum PlayerChoice: String, Codable, CaseIterable { case world, artFirst, titleFirst, waveFirst, controlsFirst
-    var title: String { switch self { case .world: "World’s own"; case .artFirst: "Artwork"; case .titleFirst: "Title"; case .waveFirst: "Waveform"; case .controlsFirst: "Controls" } }
+    var title: String { switch self { case .world: "Theme’s own"; case .artFirst: "Artwork"; case .titleFirst: "Title"; case .waveFirst: "Waveform"; case .controlsFirst: "Controls" } }
 }
 
 struct AppSettings: Codable, Equatable {
-    var world = WorldID.spatialGlass
+    var world = WorldID.studio
+    /// The colour of the Vivid style.
+    var accent = Accent.rose
     var player = PlayerChoice.world
     /// nil follows the world.
     var visualizer: VisualizerKind?
@@ -40,11 +42,11 @@ struct AppSettings: Codable, Equatable {
     var songSort = TrackSort(.title)
     var showVersionsAsSongs = false
 
-    init() {}
+    init(world: WorldID = .studio) { self.world = world }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
-        world = get(.world, world); player = get(.player, player); visualizer = try? c.decodeIfPresent(VisualizerKind.self, forKey: .visualizer)
+        world = get(.world, world); accent = get(.accent, accent); player = get(.player, player); visualizer = try? c.decodeIfPresent(VisualizerKind.self, forKey: .visualizer)
         showVisualizer = get(.showVisualizer, showVisualizer); calm = get(.calm, calm); haptics = get(.haptics, haptics); keepFolders = get(.keepFolders, keepFolders)
         export = get(.export, export); loopLength = get(.loopLength, loopLength); songSort = get(.songSort, songSort); showVersionsAsSongs = get(.showVersionsAsSongs, showVersionsAsSongs)
     }
@@ -64,6 +66,8 @@ final class AppModel {
     var playerShown = false
     var sheet: Sheet?
     var notice: String?
+    /// Waiting for a yes or no.
+    var question: Question?
     /// The list that "Choose Songs" adds to.
     var pickTarget: UUID?
     var studioTab = StudioTab.sound
@@ -72,6 +76,7 @@ final class AppModel {
 
     init(paths: Paths = .live, defaults: UserDefaults = .standard) throws {
         self.paths = paths; self.defaults = defaults
+        let known = FileManager.default.fileExists(atPath: paths.database.path)
         StartupLog.enter(.folders); try paths.prepare()
         StartupLog.enter(.artwork); artwork = ArtworkStore(paths: paths); analysis = Analysis(paths: paths)
         StartupLog.enter(.library); library = try Library(paths: paths, artwork: artwork, analysis: analysis)
@@ -79,7 +84,10 @@ final class AppModel {
         importer = Importer(library: library)
         StartupLog.enter(.recorder); recorder = Recorder(library: library, session: session)
         StartupLog.enter(.stems); stems = StemService(paths: paths)
-        StartupLog.enter(.settings); settings = defaults.data(forKey: "settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()
+        StartupLog.enter(.settings); let stored = defaults.data(forKey: "settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) }
+        // Studio greets new listeners. Whoever had the app before, and never changed a setting, keeps the world it came with then.
+        settings = stored ?? AppSettings(world: known ? .spatialGlass : .studio)
+        if stored == nil, let d = try? JSONEncoder().encode(settings) { defaults.set(d, forKey: "settings") }
         Haptics.enabled = settings.haptics
         library.onChange = { [weak player] in player?.libraryChanged() }
         importer.onUnseen = { [weak self] text, failed in if failed { self?.library.problem = text } else { self?.say(text) } }
@@ -87,7 +95,7 @@ final class AppModel {
         player.onInterrupt = { [weak recorder] in recorder?.interrupted() }
     }
 
-    var world: World { World.named(settings.world) }
+    var world: World { World.named(settings.world, accent: settings.accent) }
 
     func launch() async {
         StartupLog.enter(.shown)
@@ -109,6 +117,11 @@ final class AppModel {
     func enter(_ w: WorldID) {
         guard w != settings.world else { return }
         Dissolve.over(isCalm ? 0.2 : 0.8) { settings.world = w }
+    }
+    /// Puts the Vivid style on, in this colour.
+    func wear(_ a: Accent) {
+        guard a != settings.accent || settings.world != .vivid else { return }
+        Dissolve.over(isCalm ? 0.2 : 0.5) { var s = settings; s.accent = a; s.world = .vivid; settings = s }
     }
     func withWorldAnimation(_ f: () -> Void) { withAnimation(world.animation(calm: isCalm), f) }
     var isCalm: Bool { settings.calm || UIAccessibility.isReduceMotionEnabled }

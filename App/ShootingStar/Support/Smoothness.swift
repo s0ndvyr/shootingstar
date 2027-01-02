@@ -66,7 +66,7 @@ final class Smoothness: NSObject {
         // Every page once, so they all exist as they do after a minute of use.
         for s in Section.allCases + [.home] { app.go(s); try? await Task.sleep(for: .seconds(0.9)) }
         memory.append(Self.footprint)
-        for w in [before.0, .liminal] where worlds.contains(w) || w == before.0 {
+        for w in [before.0, .liminal] + WorldID.styles where worlds.contains(w) || w == before.0 {
             // Pages out of sight follow into a new world after a while. That work is counted here, not on the page opened next.
             await measure("settle \(w.rawValue)", 5) { if w != app.settings.world { app.enter(w) } }
             await pages(w.rawValue)
@@ -92,6 +92,7 @@ final class Smoothness: NSObject {
 
     private func pages(_ w: String) async {
         for s in [Section.library, .studio, .record, .worlds, .home] { await measure("page \(s.rawValue) \(w)", 0.8) { app.go(s) } }
+        app.go(.worlds); try? await Task.sleep(for: .seconds(0.9)); await measure("open worlds \(w)", 0.9) { app.open(.worlds) }; app.back(); try? await Task.sleep(for: .seconds(0.9))
         app.go(.library); try? await Task.sleep(for: .seconds(0.9))
         await measure("open songs \(w)", 0.9) { app.open(.songs) }
         await scroll("scroll songs \(w)", 3)

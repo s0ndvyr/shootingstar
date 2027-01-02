@@ -33,6 +33,7 @@ struct PlayerScreen: View {
                 .padding(.horizontal, 20).padding(.bottom, 16).frame(minHeight: g.size.height, alignment: .top)
             }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
         }
+        .background { if w.id == .vivid || w.id == .pulse, let t = app.player.current { PlayerBackdrop(track: t) } }
         .offset(y: pull)
         .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { d in if d.startLocation.y < 130, d.translation.height > 0 { pull = d.translation.height } }.onEnded { d in
             if pull > 110 { app.withWorldAnimation { app.playerShown = false } }
@@ -53,7 +54,7 @@ struct PlayerScreen: View {
                     TrackActions(tracks: [t])
                     Divider()
                     Picker("Player layout", selection: Bindable(app).settings.player) { ForEach(PlayerChoice.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.menu)
-                    Picker("Visualizer", selection: Bindable(app).settings.visualizer) { Text("World’s own").tag(VisualizerKind?.none); ForEach(VisualizerKind.allCases) { Text($0.rawValue.capitalized).tag(Optional($0)) } }.pickerStyle(.menu)
+                    Picker("Visualizer", selection: Bindable(app).settings.visualizer) { Text("Theme’s own").tag(VisualizerKind?.none); ForEach(VisualizerKind.allCases) { Text($0.rawValue.capitalized).tag(Optional($0)) } }.pickerStyle(.menu)
                 } label: { Icon(.more, size: 15).foregroundStyle(w.button.ink.color).frame(width: 40, height: 40).background { SurfaceView(w.button.figure, w.button.material) }.frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("More")
             }
         }.padding(.top, 4)
@@ -104,9 +105,9 @@ struct PlayerScreen: View {
     }
 
     private func wave(_ t: Track, tall: Bool = false) -> some View {
-        let p = app.player
-        return VStack(spacing: 5) {
-            WaveLoader(url: app.library.url(t)) { WaveScrubber(wave: $0, duration: p.duration, loop: p.loop, position: { p.position }, playing: p.isPlaying) { p.seek($0) } }.frame(height: tall ? 104 : 62)
+        let p = app.player, line = w.wave.kind == .track && !tall
+        return VStack(spacing: line ? 0 : 5) {
+            WaveLoader(url: app.library.url(t)) { WaveScrubber(wave: $0, duration: p.duration, loop: p.loop, position: { p.position }, playing: p.isPlaying, line: line) { p.seek($0) } }.frame(height: tall ? 104 : line ? 34 : 62)
             PlayedTimes(player: p)
         }
     }
@@ -130,9 +131,9 @@ struct PlayerScreen: View {
                     GlyphButton(rep, repeatLabel, size: 44, active: p.repeatMode != .off) { cycleRepeat() }
                 } else {
                     BareButton(.shuffle, "Shuffle", size: 19, active: p.shuffle) { p.setShuffle(!p.shuffle) }.opacity(p.shuffle ? 1 : 0.6).offset(y: lift(0))
-                    GlyphButton(.previous, "Previous", size: 54) { p.previous() }.offset(y: lift(1))
+                    skip(.previous, "Previous") { p.previous() }.offset(y: lift(1))
                     GlyphButton(p.isPlaying ? .pause : .play, p.isPlaying ? "Pause" : "Play", role: .primary, size: 78) { p.toggle() }.offset(y: lift(2)).accessibilityIdentifier("player-play")
-                    GlyphButton(.next, "Next", size: 54) { p.next() }.offset(y: lift(3))
+                    skip(.next, "Next") { p.next() }.offset(y: lift(3))
                     BareButton(rep, repeatLabel, size: 19, active: p.repeatMode != .off) { cycleRepeat() }.opacity(p.repeatMode == .off ? 0.6 : 1).offset(y: lift(4))
                 }
             }.frame(maxWidth: .infinity)
@@ -140,9 +141,12 @@ struct PlayerScreen: View {
         .environment(\.ground, w.player.deck ? .panel : .scene)
         .padding(.vertical, lift(0) != 0 || lift(1) != 0 ? 10 : 2)
     }
+    @ViewBuilder private func skip(_ g: Glyph, _ l: String, _ f: @escaping () -> Void) -> some View {
+        if w.player.transport == .plain { BareButton(g, l, size: 30, action: f) } else { GlyphButton(g, l, size: 54, action: f) }
+    }
     private func lift(_ i: Int) -> Double {
         let u = Double(i) - 2
-        return switch w.player.transport { case .row, .strip: 0; case .arc(let a): u * u / 4 * a - a * 0.35; case .stagger(let a): i % 2 == 0 ? a * 0.3 : -a * 0.4 }
+        return switch w.player.transport { case .row, .strip, .plain: 0; case .arc(let a): u * u / 4 * a - a * 0.35; case .stagger(let a): i % 2 == 0 ? a * 0.3 : -a * 0.4 }
     }
     private var repeatLabel: String { switch app.player.repeatMode { case .off: "Repeat off"; case .all: "Repeat all"; case .one: "Repeat one" } }
     private func cycleRepeat() { let p = app.player; p.repeatMode = p.repeatMode == .off ? .all : p.repeatMode == .all ? .one : .off }
@@ -180,10 +184,11 @@ private struct MovingArt<Content: View>: View {
     @State private var turned = 0.0
     @State private var since: Date?
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !playing || motion == .still)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !playing || motion == .still || motion == .breathe)) { tl in
             let run = turned + (playing ? since.map { tl.date.timeIntervalSince($0) } ?? 0 : 0)
             switch motion {
             case .still: content
+            case .breathe: content.scaleEffect(playing ? 1 : 0.84).animation(.spring(duration: 0.55, bounce: 0.28), value: playing)
             case .spin: content.rotationEffect(.degrees(run * 200 / 6.0))
             case .float: content.offset(y: sin(run * 1.1) * 6)
             case .sway: content.rotationEffect(.degrees(sin(run * 0.9) * 2.6), anchor: .top)

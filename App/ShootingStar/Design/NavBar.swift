@@ -51,9 +51,10 @@ struct NavBar: View {
                     .background { face(on).padding(.horizontal, 2).offset(y: on && w.nav.selected.press == .sink ? 2 : 0) }
             } else {
                 VStack(spacing: 3) {
-                    Icon(s.glyph, size: size * 0.4).foregroundStyle((on ? w.nav.selected.ink : w.nav.item?.ink ?? barInk).color)
-                        .frame(width: size, height: size).background { face(on) }
-                    if label { Text(s.title).voice(.caption, size: 11).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle((w.nav.bar == nil ? w.palette.ink : barInk).color) }
+                    let mark: RGBA? = w.nav.mark == .surface ? nil : on ? (w.nav.mark == .accent ? w.palette.accent : w.palette.ink) : w.palette.panelSoft
+                    Icon(s.glyph, size: size * (mark == nil ? 0.4 : 0.54)).foregroundStyle((mark ?? (on ? w.nav.selected.ink : w.nav.item?.ink ?? barInk)).color)
+                        .frame(width: size, height: mark == nil ? size : size * 0.72).background { if mark == nil { face(on) } }
+                    if label { Text(s.title).voice(.caption, size: 11).fontWeight(mark != nil && on ? .bold : nil).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle((mark ?? (w.nav.bar == nil ? w.palette.ink : barInk)).color) }
                 }
             }
         }
@@ -156,7 +157,7 @@ struct NavBar: View {
     private func dropdown(_ m: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             switch m {
-            case "✦": line("About Shooting Star…") { app.open(.about, in: .home) }; rule; line("Worlds") { app.go(.worlds) }; line("Settings…") { app.open(.settings, in: .home) }
+            case "✦": line("About Shooting Star…") { app.open(.about, in: .home) }; rule; line("Themes") { app.go(.worlds) }; line("Settings…") { app.open(.settings, in: .home) }
             case "File": line("Import…") { app.chooseFiles() }; line("Import Folder…") { app.chooseFiles(folders: true) }; line("New Playlist…") { app.sheet = .create(.playlist, parent: nil, tracks: []) }; line("New Folder…") { app.sheet = .create(.folder, parent: nil, tracks: []) }; line("New Project…") { app.sheet = .create(.project, parent: nil, tracks: []) }; rule; line("Find…") { app.open(.search, in: .library) }
             case "View": ForEach(Section.allCases) { s in line(s.title, checked: s == app.section) { app.go(s) } }
             case "Sound": ForEach(StudioTab.allCases) { t in line(t.title) { app.studioTab = t; app.go(.studio) } }

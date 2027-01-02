@@ -27,7 +27,7 @@ class AppCase: XCTestCase {
 final class FlowTests: AppCase {
     func testEveryDestinationOpens() {
         launch(); see(id("nav-library"), 60)
-        for (n, title) in [("library", "Library"), ("studio", "Studio"), ("record", "Record"), ("worlds", "Worlds")] { id("nav-\(n)").tap(); see(app.staticTexts[title].firstMatch, 5, n) }
+        for (n, title) in [("library", "Library"), ("studio", "Studio"), ("record", "Record"), ("worlds", "Themes")] { id("nav-\(n)").tap(); see(app.staticTexts[title].firstMatch, 5, n) }
     }
 
     func testBrowsePlayAndControl() {
@@ -101,6 +101,26 @@ final class FlowTests: AppCase {
         XCTAssertEqual(lost, [], "Presses that did nothing")
     }
 
+    /// The three styles, one after the other and in another colour, with music playing. The worlds are one step further in.
+    func testStylesAndAccents() {
+        launch("studio", ["-playing", "1", "-screen", "themes"]); see(id("world-studio"), 60); still(id("world-studio")); XCTAssertTrue(id("world-studio").isSelected); shot("themes-studio")
+        func clear(_ e: XCUIElement) { for _ in 0..<8 where !e.exists || e.frame.maxY > id("mini-player").frame.minY - 8 { app.swipeUp(velocity: .slow) }; for _ in 0..<8 where e.frame.minY < 90 { app.swipeDown(velocity: .slow) }; still(e) }
+        func chosen(_ n: String) { let x = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: id(n)); wait(for: [x], timeout: 15) }
+        clear(id("world-vivid")); id("world-vivid").tap(); chosen("world-vivid"); shot("themes-vivid")
+        clear(id("accent-blue")); id("accent-blue").tap(); chosen("accent-blue"); Thread.sleep(forTimeInterval: 1); shot("themes-vivid-blue")
+        clear(id("world-pulse")); id("world-pulse").tap(); chosen("world-pulse"); XCTAssertFalse(id("world-vivid").isSelected); shot("themes-pulse")
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
+        for n in ["home", "library", "studio", "record"] { id("nav-\(n)").tap(); Thread.sleep(forTimeInterval: 0.8); shot("pulse-page-\(n)") }
+        id("nav-worlds").tap(); clear(id("open-worlds")); id("open-worlds").tap(); see(id("world-frutigerAero"), 15, "All worlds are still there"); still(id("world-frutigerAero")); id("world-frutigerAero").tap(); chosen("world-frutigerAero")
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "Music goes on")
+    }
+
+    /// Questions are asked in the app's own dress, and no means no.
+    func testAQuestionIsAskedBeforeDeleting() {
+        launch("studio", ["-screen", "storage"]); let b = app.buttons["Delete All Separated Stems…"].firstMatch; see(b, 60); for _ in 0..<6 where !b.isHittable { app.swipeUp(velocity: .slow) }; still(b); b.tap()
+        see(id("question-yes")); shot("question"); id("question-no").tap(); XCTAssertTrue(id("question-yes").waitForNonExistence(timeout: 5))
+    }
+
     /// The three points of the equalizer under a finger, with music playing and across pages.
     func testEqualizerPointsMoveWhileMusicPlays() {
         launch("spatialGlass", ["-playing", "1", "-screen", "equalizer"]); let reset = id("eq-reset-all"), bar = id("mini-player"); see(id("eq-point-0"), 60); see(bar)
@@ -154,6 +174,18 @@ final class WorldTour: AppCase {
             launch(w, ["-playing", "1", "-screen", "studio"]); see(id("slider-Bass"), 20, w); shot("\(w)-3-studio")
             launch(w, ["-playing", "1", "-screen", "songs"]); see(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night Bus'")).firstMatch, 20, w); shot("\(w)-4-songs")
         }
+    }
+    /// The three styles on every kind of page, and Vivid in a second colour.
+    func testStyles() {
+        continueAfterFailure = true
+        for (w, more) in [("studio", []), ("vivid", []), ("pulse", []), ("vivid", ["-accent", "blue"])] {
+            let n = more.isEmpty ? w : "vividblue"
+            launch(w, ["-playing", "1"] + more); let m = id("mini-player"); see(m, 60, w); Thread.sleep(forTimeInterval: 1); shot("\(n)-1-home"); app.swipeUp(); Thread.sleep(forTimeInterval: 1); shot("\(n)-1-home-below")
+            let pages = [("player", "player-play"), ("equalizer", "eq-graph"), ("effects", "Compressor"), ("songs", "mini-player"), ("themes", "world-studio")] + (more.isEmpty ? [("library", "tile-Songs"), ("stems", "mini-player"), ("adjust", "mini-player"), ("edit", "mini-player"), ("export", "mini-player"), ("record", "mini-player"), ("settings", "mini-player"), ("storage", "mini-player"), ("stats", "mini-player"), ("album", "mini-player"), ("queue", "Queue"), ("details", "nav-library")] : [])
+            for (i, (p, shows)) in pages.enumerated() { launch(w, ["-playing", "1", "-screen", p] + more); see(id(shows), 25, "\(n) \(p)"); Thread.sleep(forTimeInterval: 1.2); shot("\(n)-\(i + 2)-\(p)") }
+        }
+        for v in ["echoes", "disc"] { launch("studio", ["-playing", "1", "-screen", "visual", "-visual", v]); see(id("player-play"), 25, v); Thread.sleep(forTimeInterval: 1.5); shot("studio-visual-\(v)") }
+        for w in ["studio", "vivid", "pulse"] { launch(w, ["-empty", "1"], fresh: true); see(app.buttons["Import Music"].firstMatch, 40, w); shot("\(w)-empty") }
     }
     func testWorlds1() { tour(0) }
     func testWorlds2() { tour(1) }

@@ -45,6 +45,7 @@ jobs:
           - { part: flows, only: "-only-testing:ShootingStarUITests/FlowTests -only-testing:ShootingStarUITests/WorldTour/testWorldPicker" }
           # Several times over: this page once measured itself without end, which one run can miss.
           - { part: studio repeated, only: "-only-testing:ShootingStarUITests/FlowTests/testStudioTabs -test-iterations 4" }
+          - { part: styles, only: "-only-testing:ShootingStarUITests/WorldTour/testStyles" }
           - { part: worlds 1, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds1" }
           - { part: worlds 2, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds2" }
           - { part: worlds 3, only: "-only-testing:ShootingStarUITests/WorldTour/testWorlds3", busy: true }

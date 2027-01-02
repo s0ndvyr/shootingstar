@@ -14,14 +14,14 @@ struct VisualizerView: View {
     @MainActor final class Feed {
         let analyzer = SpectrumAnalyzer(bars: 48)
         private var last = 0.0
-        private(set) var travel = 0.0
+        private(set) var travel = 0.0, turn = 0.0
         private(set) var hits: [(at: Double, x: Double, strength: Double)] = []
         private var floor = 0.0
         func step(_ p: Player, _ t: Double) {
             guard t != last else { return }
             let dt = last == 0 ? 1.0 / 60 : min(t - last, 0.1); last = t
             analyzer.update(from: p.engine.effect.chain, sampleRate: p.engine.effect.chain.sampleRate, dt: dt)
-            let b = Double(analyzer.bass); travel += dt * (0.25 + b * 1.6)
+            let b = Double(analyzer.bass); travel += dt * (0.25 + b * 1.6); turn = (turn + dt * 1.5).truncatingRemainder(dividingBy: 2 * .pi)
             // A hit is the low end rising clearly above its own recent average.
             if b > floor * 1.22 + 0.05, (hits.last.map { t - $0.at > 0.16 } ?? true) { hits.append((t, Double.random(in: 0.15...0.85), b)) }
             floor += (b - floor) * min(1, dt * 4); hits.removeAll { t - $0.at > 2 }
@@ -29,19 +29,53 @@ struct VisualizerView: View {
     }
 
     var body: some View {
+        switch kind {
+        case .echoes, .disc: CoverPicture(track: player.current) { c in frames { g, s, _ in if let c { kind == .disc ? disc(g, s, c) : echoes(g, s, c) } } }
+        default: frames(draw)
+        }
+    }
+    private func frames(_ paint: @escaping (GraphicsContext, CGSize, Double) -> Void) -> some View {
         TimelineView(.animation(minimumInterval: calm ? 1.0 / 12 : 1.0 / 60, paused: !player.isPlaying || phase != .active)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             Canvas { c, s in
                 feed.step(player, t)
-                draw(c, s, t)
+                paint(c, s, t)
             }
         }.accessibilityHidden(true).allowsHitTesting(false)
+    }
+
+    /// The cover, and how it echoes: the further out, the later and fainter, pushed by the part of the sound that belongs there.
+    private func echoes(_ c: GraphicsContext, _ s: CGSize, _ cover: Cover) {
+        let m = min(s.width, s.height), mid = CGPoint(x: s.width / 2, y: s.height / 2), side = m * (0.46 + 0.02 * Double(feed.analyzer.bass)), n = 18
+        let soft = c.resolve(Image(uiImage: cover.haze)), turn = feed.travel * 0.22
+        for i in stride(from: n, to: 0, by: -1) {
+            let k = Double(i) / Double(n), e = Double(feed.analyzer.bars[min(47, i * 2)]), q = side * 1.6 * (1 + k * (0.5 + 1.1 * e)), out = k * m * (0.1 + 0.2 * e)
+            var g = c; g.opacity = (1 - k * 0.85) * (0.1 + 0.25 * e)
+            g.draw(soft, in: CGRect(x: mid.x + cos(turn + k * 1.4) * out - q / 2, y: mid.y + sin(turn + k * 1.4) * out - q / 2, width: q, height: q))
+        }
+        let r = CGRect(x: mid.x - side / 2, y: mid.y - side / 2, width: side, height: side), shape = Path(roundedRect: r, cornerRadius: side * 0.045, style: .continuous)
+        var g = c; g.clip(to: shape); g.draw(c.resolve(Image(uiImage: cover.image)), in: r)
+        c.stroke(shape, with: .color(.white.opacity(0.14)), lineWidth: 0.7)
+    }
+
+    /// The cover printed on a disc that turns while music plays. The light on it stays where the lamp is.
+    private func disc(_ c: GraphicsContext, _ s: CGSize, _ cover: Cover) {
+        let r = min(s.width, s.height) * 0.49, mid = CGPoint(x: s.width / 2, y: s.height / 2)
+        func round(_ q: Double) -> Path { Path(ellipseIn: CGRect(x: mid.x - q, y: mid.y - q, width: 2 * q, height: 2 * q)) }
+        var face = c; face.clip(to: round(r)); face.translateBy(x: mid.x, y: mid.y); face.rotate(by: .radians(feed.turn))
+        face.draw(c.resolve(Image(uiImage: cover.image)), in: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r))
+        var light = c; light.blendMode = .screen; light.clip(to: round(r))
+        let a = [0.0, 0.3, 0, 0.1, 0, 0.3, 0, 0.1, 0]
+        light.fill(round(r), with: .conicGradient(Gradient(colors: a.map { Color.white.opacity($0) }), center: mid, angle: .degrees(20 + Double(feed.analyzer.bass) * 8)))
+        c.fill(round(r * 0.2), with: .color(.white.opacity(0.3))); c.fill(round(r * 0.2), with: .color(w.palette.backdrop.alpha(0.55).color)); c.stroke(round(r * 0.2), with: .color(.white.opacity(0.35)), lineWidth: 1)
+        c.fill(round(r * 0.075), with: .color(w.palette.backdrop.color)); c.stroke(round(r * 0.075), with: .color(.white.opacity(0.3)), lineWidth: 1); c.stroke(round(r - 0.5), with: .color(.white.opacity(0.28)), lineWidth: 1)
     }
 
     private func draw(_ c: GraphicsContext, _ s: CGSize, _ t: Double) {
         let a = feed.analyzer, bars = a.bars.map(Double.init), n = bars.count, r = CGRect(origin: .zero, size: s), mid = CGPoint(x: s.width / 2, y: s.height / 2), m = min(s.width, s.height)
         let paint = w.wave.played.shading(in: r), one = w.accent(.scene), two = w.palette.second.color
         switch kind {
+        case .echoes, .disc: break
         case .bars:
             let u = s.width / Double(n); var p = Path()
             for i in 0..<n { let h = max(2, bars[i] * s.height); p.addRoundedRect(in: CGRect(x: Double(i) * u + 1, y: s.height - h, width: u - 2, height: h), cornerSize: CGSize(width: (u - 2) / 2, height: (u - 2) / 2)) }

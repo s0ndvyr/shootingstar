@@ -16,7 +16,9 @@ extension World {
         aeroGlass, retroTech, analog, macintosh,
         celestia, enchanted, cottagecore, surrealism, rococo, liminal,
     ]
-    public static func named(_ id: WorldID) -> World { all.first { $0.id == id }! }
+    public static func named(_ id: WorldID, accent: Accent = .rose) -> World {
+        switch id { case .studio: studio; case .vivid: vivid[accent]!; case .pulse: pulse; default: all.first { $0.id == id }! }
+    }
 
     static let frutigerAero = World(
         id: .frutigerAero, name: "Frutiger Aero", tagline: "Bright skies, clear water, glossy futures", collection: .classic, dark: false,

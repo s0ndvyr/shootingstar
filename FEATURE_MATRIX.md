@@ -55,7 +55,10 @@
 
 | Feature | Status | Evidence | Device |
 |---|---|---|---|
-| 8-band parametric equalizer, simple and advanced | ✅ | Measured against the drawn curve | 📱 listening |
+| Parametric equalizer: low shelf, bell, high shelf on one graph, exact numbers, switch and reset per section | ✅ | Measured against the drawn curve; interface | 📱 listening, feel while dragging |
+| Live spectrum behind the curve | ✅ | Measured (analyser) | 📱 frame rate |
+| 8-band and simple mode | ✅ | Measured against the drawn curve | 📱 listening |
+| Requested boost is kept: no hidden cut, peaks left to the limiter | ✅ | Measured with the default settings | 📱 listening |
 | Small changes near 0 dB behave; no zipper noise | ✅ | Measured | |
 | Bass character: Kick, Sub, Warm | ✅ | Measured | 📱 listening |
 | A/B, undo, bypass, reset, presets, per song or global | ✅ | Integration | |
@@ -73,12 +76,14 @@
 | Export: WAV, AIFF, FLAC, Apple Lossless, AAC, CAF | ✅ | Measured, every rate and depth offered | |
 | Versions, notes, comparison in sync at matched loudness | ✅ | Integration | |
 | Listening statistics with custom dates | ✅ | Integration | |
-| Eight visualizers driven by the real signal | ✅ | Measured (analyser) | 📱 frame rate |
+| Ten visualizers driven by the real signal | ✅ | Measured (analyser) | 📱 frame rate |
 
-## Theme Worlds
+## Themes
 
 | Feature | Status | Evidence | Device |
 |---|---|---|---|
+| Three styles for the whole app: Studio (default), Vivid, Pulse | ✅ | Contrast and structure tests; interface: every page, with pictures | 📱 look, frame rate |
+| Vivid in eight colours, applied everywhere and kept | ✅ | Unit, interface | |
 | 24 worlds as data | ✅ | Contrast and structure tests | |
 | Own scenery, navigation, layout, type, icons, controls, player, waveform, equalizer, transitions | ✅ | Interface: every world opened, with pictures | 📱 frame rate, battery |
 | Switching never interrupts music | ✅ | Interface | |

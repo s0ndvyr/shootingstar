@@ -27,6 +27,11 @@ struct TrackList: View {
     }
 }
 
+extension RowStyle {
+    /// Rows that lie on the page itself, without a surface of their own.
+    var bare: Bool { self == .open || self == .inset || self == .compact }
+}
+
 /// Background, rules and spacing for a row in each list style.
 struct RowSurface: ViewModifier {
     let index: Int, count: Int
@@ -35,6 +40,8 @@ struct RowSurface: ViewModifier {
         let first = index == 0, last = index == count - 1
         switch w.row {
         case .open: content.overlay(alignment: .bottom) { if !last { Rectangle().fill(w.palette.ink.alpha(0.12).color).frame(height: 0.5) } }
+        case .inset: content.overlay(alignment: .bottom) { if !last { Rectangle().fill(w.palette.line.color).frame(height: 0.7).padding(.leading, 57) } }
+        case .compact: content
         case .separate:
             content.padding(.horizontal, 10).environment(\.ground, .panel).background {
                 let f: Figure = { switch w.panel.figure { case .chamfer: .chamfer(9); case .leaf: .leaf; case .wave, .rounded: .rounded(15); default: w.panel.figure } }()
@@ -71,7 +78,7 @@ struct TrackRow: View {
             Button(action: tap) {
                 HStack(spacing: 11) {
                     if let selected {
-                        ZStack { Circle().strokeBorder(w.soft(w.row == .open ? .scene : .panel), lineWidth: 1.5); if selected { Circle().fill(w.palette.accent.color).padding(3); Icon(.check, size: 9).foregroundStyle(w.palette.accentInk.color) } }.frame(width: 24, height: 24)
+                        ZStack { Circle().strokeBorder(w.soft(w.row.bare ? .scene : .panel), lineWidth: 1.5); if selected { Circle().fill(w.palette.accent.color).padding(3); Icon(.check, size: 9).foregroundStyle(w.palette.accentInk.color) } }.frame(width: 24, height: 24)
                     }
                     if let number { Text("\(number)").voice(.numeral).inked(.soft).frame(minWidth: 22, alignment: .trailing) } else {
                         ArtworkView(name: track.artwork, seed: track.title, look: .row).frame(width: 46, height: 46).overlay { if playing { PlayingMark(active: app.player.isPlaying) } }
@@ -243,7 +250,7 @@ struct CardView: View {
         }
     }
 }
-private struct CardPress: ButtonStyle {
+struct CardPress: ButtonStyle {
     @Environment(\.calm) private var calm
     @Environment(\.world) private var w
     func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed && !calm ? 0.95 : 1).opacity(c.isPressed && w.button.press == .dim ? 0.7 : 1).animation(.spring(duration: 0.3, bounce: w.motion.bounce + 0.1), value: c.isPressed) }

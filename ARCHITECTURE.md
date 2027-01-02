@@ -39,9 +39,11 @@ player(s) ─▶ bus mixer ─▶ time/pitch ─▶ EffectUnit (DSPChain) ─▶
 
 ### The sound chain
 
-`own gain → equalizer headroom → filter → equalizer → compressor → saturation → distortion → chorus → width → delay → reverb → output → limiter`
+`own gain → filter → equalizer → compressor → saturation → distortion → chorus → width → delay → reverb → output → limiter`
 
-The equalizer uses double-precision state-variable filters. Coefficients glide per sample, so dragging a band does not click. `EqualizerResponse` evaluates the same filters, which is why the graph is the response and not an illustration. The limiter looks ahead and is the last stage.
+The equalizer uses double-precision state-variable filters. Coefficients glide per sample, so dragging a band does not click. `EqualizerResponse` evaluates the same filters, which is why the graph is the response and not an illustration. The limiter looks ahead and is the last stage. It holds its gain over the slowest bass wave and lets go slowly after a long loud passage, so it does not bend the waves it is there to protect. Nothing turns the song down before the equalizer unless the listener chooses *Headroom › Full*.
+
+Three modes share the same filters: *Parametric* (`sections`: low shelf, bell, high shelf), *Simple* and *8 bands*. `EqualizerCurve` draws all of them from the coefficients the audio thread uses.
 
 Simple mode maps three knobs onto the same eight bands. The knob curve is fine near the centre. *Bass character* decides where the bass goes: Kick, Sub or Warm.
 
@@ -68,15 +70,20 @@ On launch `Library.recover()`:
 
 `StemPipeline` (StarDSP) does the STFT, windowed overlap, soft masks and resynthesis. `CoreMLStemEstimator` supplies magnitudes for vocals, drums, bass and other. Masks sum to one, so the four stems add back up to the song. The network sees up to 11 kHz; masks above that are extended from the top of its range, a known limit of this model family. See `Tools/stems` for the conversion and the reference check.
 
-## Theme Worlds
+## Themes
 
 `Packages/StarCore/Sources/StarThemes`:
 
 - `World.swift`: the vocabulary (palette, paint, material, figure, frames, navigation, layouts, motion).
 - `Worlds*.swift`: the 24 worlds.
+- `Styles.swift`: the three appearance styles, Studio, Vivid and Pulse, and the eight accents of Vivid.
 - `Scene*.swift`: scenery as display lists. Each scene has a base drawn once and live parts drawn per frame.
 
 `App/ShootingStar/Design` interprets them: `SceneView`, `SurfaceView`, `PanelView`, `NavBar`, `ArtworkView`, `WaveView`, `VisualizerView`, `EQGraph`, `Transitions`. Tests check text contrast in every world and that no two worlds share a structure.
+
+**Styles and worlds live side by side.** A style is a `World` like any other, so it reaches every page, sheet and control by the same route, and nothing had to be moved or removed. What sets it apart: `WorldID.isStyle`, `World.styles` instead of `World.all`, a scene that stands still, and its own home layout, rows and transport. The *Themes* page offers the three styles; the 24 worlds are one step further in (`WorldsScreen`).
+
+Two worlds are equal when their `look` and palette are. Vivid in blue is therefore another world than Vivid in rose, and everything drawn for one is drawn again for the other. Use `look`, not `id`, as the key of anything that is kept.
 
 What keeps them cheap to draw:
 

@@ -19,7 +19,7 @@ final class LaunchTests: XCTestCase {
         while Date() < end { XCTAssertEqual(app.state, .runningForeground, "The app closed", line: line); Thread.sleep(forTimeInterval: 2) }
     }
     private func tour() {
-        for (n, title) in [("library", "Library"), ("studio", "Studio"), ("record", "Record"), ("worlds", "Worlds")] { id("nav-\(n)").tap(); see(app.staticTexts[title].firstMatch, 15, n); shot("launch-\(n)") }
+        for (n, title) in [("library", "Library"), ("studio", "Studio"), ("record", "Record"), ("worlds", "Themes")] { id("nav-\(n)").tap(); see(app.staticTexts[title].firstMatch, 15, n); shot("launch-\(n)") }
         id("nav-home").tap()
     }
 

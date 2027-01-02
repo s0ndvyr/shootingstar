@@ -4,7 +4,7 @@ import SwiftUI
 
 struct HomeShelf: Identifiable { var id: String { title }; var title: String; var glyph: Glyph; var cards: [Card]; var route: Route; var section = Section.library }
 
-/// One set of music, ten ways of laying it out. Each world picks the arrangement that suits its space.
+/// One set of music, thirteen ways of laying it out. Each world picks the arrangement that suits its space.
 struct HomeScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.world) private var w
@@ -71,6 +71,9 @@ struct HomeScreen: View {
         case .scatter: scatter(s)
         case .console: console(s)
         case .terrace: terrace(s)
+        case .desk: desk(s)
+        case .showcase: showcase(s)
+        case .tiles: tiles(s)
         }
     }
 
@@ -265,6 +268,97 @@ struct HomeScreen: View {
             .frame(maxWidth: .infinity).padding(.vertical, 8).background { FigureShape(.chamfer(7)).fill(RGBA(0x0c1c26).color).overlay { FigureShape(.chamfer(7)).strokeBorder(.white.opacity(0.5), lineWidth: 1) } }.accessibilityElement(children: .ignore).accessibilityLabel("\(n) \(t)")
     }
     private func key(_ t: String, _ g: Glyph, _ f: @escaping () -> Void) -> some View { VStack(spacing: 6) { GlyphButton(g, t, size: 56, action: f); Text(t).voice(.caption, size: 11).inked(.soft).lineLimit(1).minimumScaleFactor(0.7).accessibilityHidden(true) } }
+
+    // MARK: The three styles
+
+    /// A heading that is only words.
+    private func words(_ s: HomeShelf, _ v: Voice = .heading) -> some View {
+        Button { Haptics.tap(); open(s) } label: { HStack(spacing: 7) { Text(s.title).voice(v, size: v == .title ? 23 : nil).inked(); Icon(.back, size: 12).inked(.soft).rotationEffect(.degrees(180)); Spacer() }.frame(minHeight: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel(s.title).accessibilityHint("Shows all").accessibilityAddTraits(.isHeader)
+    }
+    private func rows(_ h: HomeShelf, _ n: Int) -> some View {
+        VStack(spacing: 0) {
+            if case .play(let l, _)? = h.cards.first?.target {
+                let show = Array(l.prefix(n))
+                ForEach(Array(show.enumerated()), id: \.element.id) { i, t in
+                    TrackRow(track: t) { if app.player.current?.id == t.id { app.player.toggle() } else { app.player.play(l, at: i) } }.modifier(RowSurface(index: i, count: show.count))
+                }
+            }
+        }
+    }
+    /// The cards after the first shelves, without those shown as rows.
+    private static func songs(_ h: HomeShelf) -> Bool { if case .play? = h.cards.first?.target { return true }; return false }
+
+    // A work table: what to do, what came in last, and the rest in small.
+    private func desk(_ s: [HomeShelf]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 8) { tool("Import", .importFile) { app.chooseFiles() }; tool("Record", .mic) { app.go(.record) }; tool("Sound", .eq) { app.studioTab = .sound; app.go(.studio) }; tool("Shuffle", .shuffle) { app.player.play(app.library.snapshot.songs, shuffled: true) } }
+            ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
+                VStack(alignment: .leading, spacing: 2) { words(h); if i == 0, Self.songs(h) { rows(h, 5) } else { strip(h.cards, width: 112) } }
+            }
+        }
+    }
+    private func tool(_ t: String, _ g: Glyph, _ f: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); f() } label: { VStack(spacing: 7) { Icon(g, size: 17).foregroundStyle(w.tile.ink.color); Text(t).voice(.caption).foregroundStyle(w.tile.ink.color).lineLimit(1).minimumScaleFactor(0.7) }.frame(maxWidth: .infinity, minHeight: 62).background { SurfaceView(w.panel.figure, w.panel.material) }.contentShape(Rectangle()) }
+            .buttonStyle(CardPress()).accessibilityLabel(t)
+    }
+
+    // The newest covers as large as they go, then songs in columns, then shelves.
+    private func showcase(_ s: [HomeShelf]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 24) {
+            ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
+                VStack(alignment: .leading, spacing: 4) { words(h, .title); if i == 0 { billboard(h) } else if i == 1, Self.songs(h) { columns(h) } else { strip(h.cards, width: 158) } }
+            }
+        }
+    }
+    private func billboard(_ h: HomeShelf) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 16) {
+                ForEach(h.cards) { c in
+                    Button { Haptics.tap(); act(c) } label: {
+                        ArtworkView(name: c.artwork, seed: c.title, glyph: c.glyph).frame(width: 292, height: 292).overlay(alignment: .bottomLeading) {
+                            VStack(alignment: .leading, spacing: 2) { Text(c.title).voice(.title).lineLimit(1); Text(c.subtitle).voice(.label).opacity(0.85).lineLimit(1) }.foregroundStyle(.white).padding(18).padding(.top, 50).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)).clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16, style: .continuous))
+                        }
+                    }.buttonStyle(CardPress()).accessibilityElement(children: .ignore).accessibilityLabel("\(c.title), \(c.subtitle)").accessibilityAddTraits(.isButton)
+                }
+            }.scrollTargetLayout().padding(.bottom, 22)
+        }.scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden).scrollClipDisabled()
+    }
+    private func columns(_ h: HomeShelf) -> some View {
+        ScrollView(.horizontal) {
+            LazyHGrid(rows: Array(repeating: GridItem(.fixed(62), spacing: 0), count: min(3, h.cards.count)), spacing: 18) {
+                ForEach(h.cards) { c in
+                    Button { Haptics.tap(); act(c) } label: {
+                        HStack(spacing: 12) { ArtworkView(name: c.artwork, seed: c.title, glyph: c.glyph, look: .row).frame(width: 50, height: 50); VStack(alignment: .leading, spacing: 2) { Text(c.title).voice(.body).inked().lineLimit(1); Text(c.subtitle).voice(.caption).inked(.soft).lineLimit(1) }; Spacer(minLength: 0); Icon(.play, size: 12).inked(.accent) }
+                            .frame(width: 290, height: 61).overlay(alignment: .bottom) { Rectangle().fill(w.palette.line.color).frame(height: 0.7).padding(.leading, 62) }.contentShape(Rectangle())
+                    }.buttonStyle(CardPress()).accessibilityElement(children: .ignore).accessibilityLabel("\(c.title), \(c.subtitle)").accessibilityAddTraits(.isButton)
+                }
+            }.scrollTargetLayout()
+        }.scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden).scrollClipDisabled()
+    }
+
+    // Eight places to jump to, then songs to go on with, then shelves.
+    private func tiles(_ s: [HomeShelf]) -> some View {
+        let places = s.filter { !Self.songs($0) }.flatMap(\.cards)
+        return LazyVStack(alignment: .leading, spacing: 20) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                tile("Favorites", nil) { app.open(.favorites) }
+                ForEach(places.prefix(7)) { c in tile(c.title, c) { act(c) } }
+            }
+            ForEach(Array(s.enumerated()), id: \.element.id) { i, h in
+                VStack(alignment: .leading, spacing: 2) { words(h, .title); if i == 1, Self.songs(h) { rows(h, 4) } else { strip(h.cards, width: 138) } }
+            }
+        }
+    }
+    private func tile(_ t: String, _ c: Card?, _ f: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); f() } label: {
+            HStack(spacing: 10) {
+                if let c { ArtworkView(name: c.artwork, seed: c.title, glyph: c.glyph, look: .row).frame(width: 54, height: 54) } else { Icon(.favoriteFilled, size: 20).foregroundStyle(w.palette.accentInk.color).frame(width: 54, height: 54).background(LinearGradient(colors: [w.palette.accent.color, w.palette.accent.mix(.white, 0.45).color], startPoint: .topLeading, endPoint: .bottomTrailing)) }
+                Text(t).voice(.label, size: 13).fontWeight(.bold).inked().lineLimit(2).multilineTextAlignment(.leading); Spacer(minLength: 4)
+            }.environment(\.ground, .panel).background(w.panel.material.fill.style).clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityAddTraits(.isButton)
+    }
 
     // Shelves step down the hillside.
     private func terrace(_ s: [HomeShelf]) -> some View {

@@ -4,6 +4,9 @@ import Foundation
 public struct Scene: Sendable {
     public let base: @Sendable (inout Pen) -> Void
     public let live: @Sendable (inout Pen, Double) -> Void
+    /// Nothing on it moves, so it is never drawn again.
+    public let still: Bool
+    init(still: Bool = false, base: @escaping @Sendable (inout Pen) -> Void, live: @escaping @Sendable (inout Pen, Double) -> Void) { self.still = still; self.base = base; self.live = live }
 
     public func baseOps(_ w: Double, _ h: Double) -> [Op] { var p = Pen(w, h); base(&p); return p.ops }
     public func liveOps(_ w: Double, _ h: Double, time: Double) -> [Op] { var p = Pen(w, h); live(&p, time); return p.ops }
@@ -34,6 +37,8 @@ public struct Scene: Sendable {
         case .surrealism: surrealism
         case .rococo: rococo
         case .liminal: liminal
+        // These depend on the chosen accent too; `World.scene` passes it on.
+        case .studio, .vivid, .pulse: style(World.named(w))
         }
     }
 }

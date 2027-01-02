@@ -5,6 +5,8 @@ import SwiftUI
 /// Draws a waveform in the world's own notation. The shape always comes from the audio.
 struct WaveDrawing {
     let style: WaveStyle
+    /// A style that plays along a plain line still draws the music wherever its shape matters, as slim bars.
+    init(style s: WaveStyle) { style = s.kind == .track ? WaveStyle(.bars, played: s.played, rest: s.rest, 2.5, gap: 1.5) : s }
 
     func count(_ width: Double) -> Int {
         switch style.kind { case .filled, .line, .ribbon: max(2, Int(width / 2)); default: max(2, Int(width / (style.width + style.gap))) }
@@ -34,7 +36,7 @@ struct WaveDrawing {
         func m(_ i: Int) -> Double { let c = cols[i]; return max(0.015, pow(Double(c.rms * 1.1 + c.magnitude * 0.45), 1.25)).clamped(to: 0...1) }
         func x(_ i: Int) -> Double { r.minX + Double(i) * u }
         switch style.kind {
-        case .bars, .glitch:
+        case .bars, .glitch, .track:
             for i in 0..<n { let h = max(style.width, m(i) * r.height); p.addRoundedRect(in: CGRect(x: x(i), y: mid - h / 2, width: bw, height: h), cornerSize: CGSize(width: style.kind == .bars ? bw / 2 : 0, height: style.kind == .bars ? bw / 2 : 0)) }
         case .mirrored:
             for i in 0..<n { let h = m(i) * r.height * 0.66, d = m(i) * r.height * 0.26, y = r.minY + r.height * 0.68; p.addRoundedRect(in: CGRect(x: x(i), y: y - h, width: bw, height: max(2, h)), cornerSize: CGSize(width: bw / 2, height: bw / 2)); p.addRect(CGRect(x: x(i), y: y + 3, width: bw, height: max(1, d))) }
@@ -86,6 +88,8 @@ struct WaveScrubber: View {
     var loop: ClosedRange<Double>?
     let position: () -> Double
     let playing: Bool
+    /// Draws a plain line with a knob instead of the music.
+    var line = false
     let onSeek: (Double) -> Void
     @Environment(\.world) private var w
     @Environment(\.onScreen) private var onScreen
@@ -103,8 +107,15 @@ struct WaveScrubber: View {
                     c.fill(Path(roundedRect: CGRect(x: a, y: 0, width: b - a, height: s.height), cornerRadius: 5), with: .color(w.palette.second.alpha(0.22).color))
                     for q in [a, b] { c.fill(Path(CGRect(x: q - 1, y: 0, width: 2, height: s.height)), with: .color(w.palette.second.color)) }
                 }
-                WaveDrawing(style: w.wave).draw(c, cols, in: r, played: x)
-                c.fill(Path(roundedRect: CGRect(x: x - 1, y: 0, width: 2, height: s.height), cornerRadius: 1), with: .color(w.palette.ink.color))
+                if line {
+                    let y = s.height / 2, h = w.wave.width * (drag == nil ? 1 : 1.6), q = drag == nil ? 6.5 : 9
+                    c.fill(Path(roundedRect: CGRect(x: 0, y: y - h / 2, width: s.width, height: h), cornerRadius: h / 2), with: .color(w.wave.rest.color))
+                    c.fill(Path(roundedRect: CGRect(x: 0, y: y - h / 2, width: max(h, x), height: h), cornerRadius: h / 2), with: w.wave.played.shading(in: r))
+                    c.fill(Path(ellipseIn: CGRect(x: min(max(x, q), s.width - q) - q, y: y - q, width: 2 * q, height: 2 * q)), with: .color(w.palette.ink.color))
+                } else {
+                    WaveDrawing(style: w.wave).draw(c, cols, in: r, played: x)
+                    c.fill(Path(roundedRect: CGRect(x: x - 1, y: 0, width: 2, height: s.height), cornerRadius: 1), with: .color(w.palette.ink.color))
+                }
                 if drag != nil { c.draw(Text(Format.time(now)).font(w.type.numeral.font(15)).foregroundStyle(w.palette.ink.color), at: CGPoint(x: min(max(x, 24), s.width - 24), y: -12)) }
             }
         }

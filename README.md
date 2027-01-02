@@ -4,9 +4,10 @@ A private music library, player and sound workshop for iPhone. Native Swift and 
 
 - **Your files, untouched.** Import MP3, AAC, Apple Lossless, WAV, AIFF, FLAC and CAF from Files, AirDrop or "Open in". Files are copied byte for byte and never rewritten.
 - **A library that bends.** Albums, singles, artists, playlists, nested folders, projects, collections, smart collections, versions, notes, duplicates, history and listening statistics.
-- **Sound you can shape.** An eight-band parametric equalizer whose graph is the exact response of the filters, plus compressor, saturation, distortion, filter, chorus, width, delay, reverb and limiter. One sound for everything, or one per song.
+- **Sound you can shape.** A parametric equalizer (low shelf, bell, high shelf, or eight bands) whose graph is the exact response of the filters, with the live spectrum behind it, plus compressor, saturation, distortion, filter, chorus, width, delay, reverb and limiter. One sound for everything, or one per song.
 - **A workshop.** Loops, hold-to-loop, speed and pitch, on-device stem separation, non-destructive edits saved as versions, 24-bit recording, and offline export in six formats.
-- **Twenty-four Theme Worlds.** Each has its own scenery, layout, navigation, type, controls, player, waveform, visualizer and transitions. Changing world never interrupts the music.
+- **Three styles.** Studio, Vivid and Pulse dress the whole app. Vivid comes in eight colours.
+- **Twenty-four Theme Worlds** besides. Each has its own scenery, layout, navigation, type, controls, player, waveform, visualizer and transitions. Changing world never interrupts the music.
 
 Current state, including what has **not** been tried on a real iPhone: [BUILD_STATUS.md](BUILD_STATUS.md). Feature by feature: [FEATURE_MATRIX.md](FEATURE_MATRIX.md). How it is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 

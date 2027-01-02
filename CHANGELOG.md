@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.3 (4)
+
+### Equalizer
+- **The bass boost now does what it says.** Until 1.0.2 the app turned the whole song down by half of the largest boost before the equalizer, without showing it. That cut is gone. On a loud test song, a 12 dB low shelf used to make the bass 1.2 dB quieter; it now makes it several dB louder.
+- **A new limiter** takes care of the peaks. Long bass notes come through far cleaner than before, and nothing leaves the app above −0.5 dBFS. A song already at full volume has little room, so it gains less than the curve shows; the page says so when that happens.
+- **Parametric mode:** low shelf, bell and high shelf on one graph. Drag a point sideways for frequency and up or down for gain, pinch or use the control for Q, or type exact numbers. Each section can be switched off or reset alone.
+- The spectrum of what is playing moves behind the curve. It shows the sound; the curve shows the filters.
+- The eight bands and the simple sliders are still there. Saved sounds keep their curves. **Sounds saved with the old setting will play louder than before.**
+- The limiter's meter had never lit up. It does now.
+
+### Themes
+- **Three styles for the whole app:** Studio (neutral greys, the look of a new installation), Vivid (large covers, in one of eight colours) and Pulse (near black with green). Each has its own home page, lists and player.
+- The 24 Theme Worlds are all still there, under *Themes › Theme Worlds*. Updating keeps the world you use.
+- Two player visuals made from the song's own cover: echoes, and a turning disc.
+- Questions before deleting appear in the theme's own dress.
+
 ## 1.0.2 (3)
 
 ### Fixed

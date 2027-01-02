@@ -18,6 +18,7 @@ enum Demo {
         if !ProcessInfo.processInfo.arguments.contains("-keep") { d.removePersistentDomain(forName: "demo") }
         let m = try AppModel(paths: Paths(root: r.appending(path: "root", directoryHint: .isDirectory), caches: r.appending(path: "caches", directoryHint: .isDirectory)), defaults: d)
         if let w = argument("-world").flatMap(WorldID.init(rawValue:)) { m.settings.world = w }
+        if let a = argument("-accent").flatMap(Accent.init(rawValue:)) { m.settings.accent = a }
         return m
     }
 
@@ -54,8 +55,16 @@ enum Demo {
         case "library": m.section = .library
         case "studio": m.section = .studio; m.player.sound.edit { $0.equalizer.mode = .simple; $0.equalizer.bass = 0.45; $0.equalizer.treble = 0.25; $0.equalizer.mid = -0.15 }
         case "equalizer": m.section = .studio; m.studioTab = .sound; m.player.sound.edit { $0.equalizer.sections[0].gainDB = 9; $0.equalizer.sections[1].gainDB = -4; $0.equalizer.sections[2].gainDB = 5 }
-        case "worlds": m.section = .worlds
+        case "worlds": m.section = .worlds; m.stacks[.worlds] = [.worlds]
+        case "themes": m.section = .worlds
         case "record": m.section = .record
+        case "settings": m.section = .home; m.stacks[.home] = [.settings]
+        case "storage": m.section = .home; m.stacks[.home] = [.storage]
+        case "stats": m.section = .home; m.stacks[.home] = [.stats]
+        case "album": m.section = .library; if let a = m.library.shelves.albums.first { m.stacks[.library] = [.album(a.id)] }
+        case "queue": m.playerShown = true; m.sheet = .queue
+        case "details": m.section = .library; if let t = m.library.snapshot.songs.first { m.sheet = .edit([t.id]) }
+        case "visual": m.playerShown = true; m.settings.showVisualizer = true; m.settings.visualizer = argument("-visual").flatMap(VisualizerKind.init(rawValue:))
         case "songs": m.section = .library; m.stacks[.library] = [.songs]
         case let t?: if let tab = StudioTab(rawValue: t) { m.section = .studio; m.studioTab = tab }
         case nil: break

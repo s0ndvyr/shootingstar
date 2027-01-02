@@ -12,9 +12,10 @@ struct SceneView: View {
     var body: some View {
         ZStack {
             SceneBase(world: world)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm || saving || phase != .active)) { t in
+            // Three of the looks stand still. Nothing ticks behind them.
+            if !world.scene.still { TimelineView(.animation(minimumInterval: 1.0 / 30, paused: calm || saving || phase != .active)) { t in
                 Canvas(rendersAsynchronously: true) { c, s in c.play(world.scene.liveOps(s.width, s.height, time: calm ? 3 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))) }
-            }
+            } }
         }
         .ignoresSafeArea().accessibilityHidden(true).allowsHitTesting(false)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in saving = ProcessInfo.processInfo.isLowPowerModeEnabled }
@@ -24,14 +25,14 @@ struct SceneView: View {
 /// Redrawn only when the world or the size changes.
 struct SceneBase: View, Equatable {
     let world: World
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.world.id == b.world.id }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.world == b.world }
     var body: some View { Canvas(opaque: true) { c, s in c.play(world.scene.baseOps(s.width, s.height)) }.drawingGroup(opaque: true) }
 }
 
 /// A postcard of a world: the whole scene, scaled down.
 struct ScenePostcard: View, Equatable {
     let world: World
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.world.id == b.world.id }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.world == b.world }
     var body: some View {
         Canvas(opaque: true, rendersAsynchronously: true) { c, s in
             let k = s.width / 393
